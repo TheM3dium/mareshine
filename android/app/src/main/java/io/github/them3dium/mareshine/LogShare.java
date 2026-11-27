@@ -66,7 +66,7 @@ final class LogShare {
         File dst = new File(out, "mareshine-logs.txt");
         try (OutputStream o = new FileOutputStream(dst)) {
             o.write(("Mareshine " + CrashLog.BuildConfigInfo.version(c) + ", " + Build.MANUFACTURER + " " + Build.MODEL
-                + ", Android " + Build.VERSION.RELEASE + "\n").getBytes("UTF-8"));
+                + ", Android " + Build.VERSION.RELEASE + "\n" + CrashLog.setup(c) + "\n").getBytes("UTF-8"));
             byte[] buf = new byte[1 << 16];
             for (File f : picked) {
                 o.write(("\n===== " + f.getName() + " =====\n\n").getBytes("UTF-8"));

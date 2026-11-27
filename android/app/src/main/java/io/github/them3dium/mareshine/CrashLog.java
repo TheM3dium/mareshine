@@ -133,6 +133,26 @@ public final class CrashLog {
         });
     }
 
+    /**
+     * What a report needs to be placed without asking back, in one line: the
+     * graphics chip (as the last game's log names it), the mods switched on and
+     * the settings that change how the game runs. Every report's head has it.
+     */
+    static String setup(Context ctx) {
+        try {
+            java.util.Map<String, String> s = Settings.read(ctx);
+            String gpu = DeviceInfo.gpu(ctx), mods = s.getOrDefault(Mods.KEY, "").trim();
+            return "GPU " + (gpu.isEmpty() ? "unknown" : gpu)
+                + ", mods " + (mods.isEmpty() ? "none" : mods)
+                + ", performance mode " + ("1".equals(s.get(PerformanceOffer.KEY)) ? "on" : "off")
+                + ", ANGLE " + ("1".equals(s.get("SMS_ANGLE")) ? "on" : "off")
+                + ", render scale " + s.getOrDefault("render_scale", Settings.def("render_scale", "1.5"))
+                + ", " + s.getOrDefault("frame_rate", "30") + " FPS";
+        } catch (Throwable e) {
+            return "unknown";
+        }
+    }
+
     private static void write(Context ctx, Thread thread, Throwable e) throws Exception {
         File d = dir(ctx);
         d.mkdirs();
@@ -143,6 +163,7 @@ public final class CrashLog {
             pw.println("App:     " + BuildConfigInfo.version(ctx));
             pw.println("Device:  " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")");
             pw.println("Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+            pw.println("Setup:   " + setup(ctx));
             pw.println("Thread:  " + thread.getName());
             pw.println();
             e.printStackTrace(pw);

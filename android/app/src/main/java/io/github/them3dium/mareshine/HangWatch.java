@@ -110,6 +110,7 @@ final class HangWatch {
         StringBuilder sb = new StringBuilder();
         sb.append("Mareshine ").append(CrashLog.BuildConfigInfo.version(c)).append(", ").append(Build.MANUFACTURER)
             .append(' ').append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE).append('\n')
+            .append(CrashLog.setup(c)).append('\n')
             .append("process ").append(process).append(", pid ").append(android.os.Process.myPid()).append('\n')
             .append(wholeProcess
                 ? "the whole process stood still for " + late + " ms, in the foreground (this watch too)\n"

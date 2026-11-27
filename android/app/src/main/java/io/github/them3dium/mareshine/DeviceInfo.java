@@ -204,7 +204,7 @@ final class DeviceInfo {
     }
 
     // The graphics chip as the last game's log names it (none before the first game).
-    private static String gpu(Context c) {
+    static String gpu(Context c) {
         File f = new File(CrashLog.dir(c), "game.log");
         try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
             byte[] buf = new byte[(int) Math.min(r.length(), 65536)];

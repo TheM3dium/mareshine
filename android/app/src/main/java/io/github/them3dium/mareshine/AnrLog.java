@@ -73,6 +73,7 @@ final class AnrLog {
             try (OutputStream o = new FileOutputStream(out)) {
                 String head = "Mareshine " + CrashLog.BuildConfigInfo.version(c) + ", " + Build.MANUFACTURER + " "
                     + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n"
+                    + CrashLog.setup(c) + "\n"
                     + "process " + e.getProcessName() + ", pid " + e.getPid() + "\n"
                     + "reason: " + e.getDescription() + "\n\n";
                 o.write(head.getBytes("UTF-8"));
