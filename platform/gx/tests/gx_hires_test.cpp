@@ -14,6 +14,9 @@
 #define BCDEC_STATIC
 #define BCDEC_IMPLEMENTATION
 #include "third_party/bcdec.h"
+#define STB_IMAGE_WRITE_STATIC
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "third_party/stb_image_write.h"
 
 void OSPanic(const char*, int, const char*, ...) { std::abort(); }
 void DCFlushRange(void* p, uint32_t n) { GXPC_InvalidateRange(p, n); }
@@ -240,6 +243,13 @@ int main(int argc, char** argv) {
     auto oversized = bti(9), strip = bti(35);
     dds(dir/(textureName(oversized)+".dds"), 64, 64, 1, true);
     dds(dir/(textureName(strip)+".dds"), 64, 4, 1, true);  // 256 texels: within a limit of 16x16
+    // the HD extras' game over mask (#28), as the pack has it: its outermost
+    // texels half transparent
+    const std::string mask = "tex1_216x114_5e11c7f7a67171a4_0";
+    {
+        std::vector<uint8_t> px(216 * 114 * 4, 128);
+        stbi_write_png((dir/(mask+".png")).string().c_str(), 216, 114, 4, px.data(), 216 * 4);
+    }
     auto big = bti(7);
     dds(dir/(textureName(big)+".dds"), 4096, 4096, 1);  // 8 MiB of blocks
     env("SMS_TEXTURE_PACKS", "0"); env("SMS_TEXTURE_PACK_PENDING_MB", "1"); env("SMS_TEXTURE_PACK_MB", "1");
@@ -403,6 +413,24 @@ int main(int argc, char** argv) {
         gx::hiresEndFrame(); std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     expect(uploadedBytes > 0 && gx::hiresTexture(textureName(late), 0, 8, 4, &scale) != 0, "late texture becomes ready through frame-boundary uploads");
+    // The game clamps the game over mask over the whole screen, so a half
+    // transparent edge would smear across it: the edge is made opaque on loading.
+    watchLevel = 0;
+    watched.clear();
+    for (int i = 0; i < 500 && !gx::hiresTexture(mask, 0, 216, 114, &scale); ++i) {
+        gx::hiresEndFrame(); std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    watchLevel = -1;
+    {
+        bool edge = watched.size() == 216*114*4, inside = edge;
+        for (int y = 0; edge && y < 114; ++y)
+            for (int x = 0; x < 216; ++x) {
+                const int a = watched[(size_t(y) * 216 + x) * 4 + 3];
+                if (x == 0 || y == 0 || x == 215 || y == 113) edge = edge && a >= 250;
+                else inside = inside && a >= 100 && a <= 160;
+            }
+        expect(edge && inside, "the game over mask's edge is made opaque, the rest stays as it is");
+    }
     for (const auto& resource : many) GXPC_PrefetchResource(resource.data(), resource.size(), "many.bti");
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     expect(gx::hiresStats().decodedBytes <= (1u<<20) + (fallback ? 1398100 : 131072), "decoder backlog stays within budget plus one in-flight texture");
