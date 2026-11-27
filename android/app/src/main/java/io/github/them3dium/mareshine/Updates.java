@@ -346,9 +346,19 @@ final class Updates {
                 .setTitle(t("Allow installing updates"))
                 .setMessage(t("Android needs your permission for Mareshine to install its updates. Allow it on the "
                     + "next screen, then come back and choose Yes again."))
-                .setPositiveButton(t("Open settings"), (d, w) -> a.startActivity(new Intent(
-                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + a.getPackageName()))))
+                .setPositiveButton(t("Open settings"), (d, w) -> {
+                    // some devices (TVs) have no page for this one app, some none at all
+                    try {
+                        a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + a.getPackageName())));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        try {
+                            a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES));
+                        } catch (android.content.ActivityNotFoundException e2) {
+                            Notice.show(a, t("This device has no setting for that. Download the update from %s", r.page), true);
+                        }
+                    }
+                })
                 .setNegativeButton(t("Cancel"), null)
                 .show();
             return;
@@ -410,10 +420,16 @@ final class Updates {
             }
             final String err = error;
             main.post(() -> {
-                if (dialog.isShowing()) dialog.dismiss();
+                // the screen may be gone by now: no box can be put on it then
+                final boolean gone = a.isFinishing() || a.isDestroyed();
+                if (!gone && dialog.isShowing()) dialog.dismiss();
                 if (cancelled[0]) { apk.delete(); return; }
                 if (err != null) {
                     apk.delete();
+                    if (gone) {
+                        Notice.show(a, t("The update could not be installed: %s", err), true);
+                        return;
+                    }
                     new DlDialog(a)
                         .setTitle(t("Update failed"))
                         .setMessage(t("The update could not be installed: %s\n\nYou can also download it from %s",

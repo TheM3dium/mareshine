@@ -1051,5 +1051,6 @@
  "Downloading the winter music…": "Download della musica invernale…",
  "Winter music": "Musica invernale",
  "the sync file cannot be read (damaged, or still being uploaded)": "impossibile leggere il file di sincronizzazione (danneggiato o ancora in caricamento)",
- "the chosen file is not a Mareshine sync file": "il file scelto non è un file di sincronizzazione di Mareshine"
+ "the chosen file is not a Mareshine sync file": "il file scelto non è un file di sincronizzazione di Mareshine",
+ "This device has no setting for that. Download the update from %s": "Questo dispositivo non ha questa impostazione. Scarica l’aggiornamento da %s"
 }
