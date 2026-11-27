@@ -984,6 +984,38 @@ static bool sourceStamp(const std::string& path, uint64_t* size, int64_t* mtime)
     return true;
 }
 
+// Replacements whose outermost pixels are not fully opaque although the game
+// needs them to be; a published pack has them wrong and they are repaired
+// while loading.
+//   tex1_216x114_5e11c7f7a67171a4_0  the game over mask (wipe_gameover.bti), in
+//     sms-hd-texture-extras 1.1.1: its bottom pixel row is half transparent.
+//     The mask is drawn clamped over the whole screen, so that row smears down
+//     to the screen's edge and the level shows through (issue #28).
+static bool needsOpaqueEdges(const std::string& name) {
+    static const char* const kNames[] = {"tex1_216x114_5e11c7f7a67171a4_0"};
+    for (const char* n : kNames)
+        if (name == n) return true;
+    return false;
+}
+
+// Sets the alpha of the outermost pixels of every RGBA level to opaque.
+static void makeEdgesOpaque(Loaded* L) {
+    if (L->compressed) return;
+    for (size_t i = 0; i < L->levels.size(); i++) {
+        const int w = std::max(1, L->w >> i), h = std::max(1, L->h >> i);
+        std::vector<uint8_t>& px = L->levels[i];
+        if (px.size() < size_t(w) * h * 4) return;
+        for (int x = 0; x < w; x++) {
+            px[size_t(x) * 4 + 3] = 255;
+            px[(size_t(h - 1) * w + x) * 4 + 3] = 255;
+        }
+        for (int y = 0; y < h; y++) {
+            px[size_t(y) * w * 4 + 3] = 255;
+            px[(size_t(y) * w + w - 1) * 4 + 3] = 255;
+        }
+    }
+}
+
 static size_t blockLevelBytes(int blocks, int w, int h) {
     return size_t((w + 3) / 4) * size_t((h + 3) / 4) * (blocks == DDS_BC1 ? 8 : 16);
 }
@@ -1137,6 +1169,7 @@ static Loaded* decode(const std::string& name, bool whole, bool cached = true) {
     }
     originalScale(name, L);
     completeChain(L);
+    if (needsOpaqueEdges(name)) makeEdgesOpaque(L);
     return L;
 }
 
