@@ -2659,12 +2659,16 @@ public class SettingsActivity extends AppActivity {
                 + "decompilation fork it uses.",
             () -> "chasem-dev", () -> {}));
         add(new Action("Early Android port",
-            "The Android port Mareshine 1.x was based on (sms-android). Mareshine's launcher started from its code.",
+            "The Android port Mareshine 1.x started from (sms-android). Its code was rewritten step by step as Mareshine 2.x was optimized.",
             () -> "jbcgames", () -> {}));
         add(new Action("GameCube button shapes",
             "The shapes of the GameCube touch button style, traced from m-overlay's controller pictures (MIT license). "
                 + "L, R and R+ are Mareshine's own.",
             () -> "Bkacjios", () -> {}));
+        add(new Action("Mod code",
+            "BetterSunshineEngine and the code of Super Mario Eclipse and Super Mario Sunburn, built into the app "
+                + "so these mods can be played (GPL-3.0 license). With them the app as a whole is distributed under the GPL-3.0.",
+            () -> "JoshuaMKW", () -> {}));
         add(new Action("Libraries",
             "SDL2 (input, audio, window), stb (images), Dear ImGui and bcdec (graphics layer).",
             () -> "SDL2, stb, ImGui", () -> {}));

@@ -160,12 +160,15 @@ You need JDK 17 and the Android SDK with NDK and CMake. The APK ends up in
 - **[chasem-dev](https://github.com/chasem-dev/sms-pc-port)**: the PC port and its Android branch
   that Mareshine runs on, its graphics layer, HD cutscene pack, shader warm-up, save states, cheats
   and framerate patches
-- **[jbcgames](https://github.com/jbcgames/sms-android)**: the Android port Mareshine 1.x was
-  based on
+- **[jbcgames](https://github.com/jbcgames/sms-android)**: the Android port Mareshine 1.x
+  started from; its code was rewritten step by step as Mareshine 2.x was optimized
 - **[TwilitRealm](https://github.com/TwilitRealm/dusklight)**: Dusklight, whose launcher and data
   folder inspired Mareshine's
 - **qashto and razius**: the Super Mario Sunshine UHD texture pack
 - **[Bkacjios](https://github.com/bkacjios/m-overlay)**: m-overlay, whose controller pictures the GameCube touch button style is traced from
+- **[JoshuaMKW](https://github.com/JoshuaMKW/BetterSunshineEngine)** and contributors:
+  BetterSunshineEngine, Super Mario Eclipse and Super Mario Sunburn, whose code the app builds in
+  to play these mods (GPL-3.0)
 - **Libraries**: SDL2, stb, bcdec
 - **TheM3dium**: Mareshine
 
@@ -177,8 +180,10 @@ ChatGPT (OpenAI) and then edited by hand. Bug reports are welcome.
 
 ## License
 
-Mareshine's own changes are under the MIT License; the parts that come from other projects keep
-their own terms (the PC port is MIT, the decompilation CC0). See [LICENSE.md](LICENSE.md) and
+Mareshine's own code is under the MIT License; the parts that come from other projects keep
+their own terms (the PC port is MIT, the decompilation CC0). The released app also contains the
+code of the mods it plays (BetterSunshineEngine, Super Mario Eclipse and others, GPL-3.0), so the
+APK as a whole is distributed under the GPL-3.0. See [LICENSE.md](LICENSE.md) and
 [LICENSE](LICENSE).
 
 ## Disclaimer
