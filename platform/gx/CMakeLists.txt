@@ -149,6 +149,7 @@ if(SMS_GX_BUILD_TESTS)
     # The cheat menu reads the port_cheat_* flags and the warp menu the warp
     # list, which the port defines (platform/misc).
     set(SMS_GX_PORT_CHEATS ${CMAKE_CURRENT_SOURCE_DIR}/../misc/port_cheats.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_port_log.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../misc/port_warp.cpp)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../misc/port_warp.cpp PROPERTIES
         INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/../../src/port_include)
