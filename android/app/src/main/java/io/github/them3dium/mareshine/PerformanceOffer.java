@@ -39,23 +39,48 @@ final class PerformanceOffer {
         }
     }
 
-    private static final String SLOW_ASKED = "slowAsked";
+    private static final String SLOW_NEVER = "slowNever";
 
     // Once per installation, on a device whose fastest tier is one or two of
     // at least four cores, clearly faster than the rest; and on such a device
-    // again after a session that ran slowly without it (twice at most).
+    // again after each session that ran slowly without it, until "Don't show
+    // again" is ticked.
     static void offer(Activity a) {
         SharedPreferences p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         java.io.File slow = slowMarker(a);
         boolean wasSlow = slow.exists();
         if (wasSlow) slow.delete();
-        int slowAsked = p.getInt(SLOW_ASKED, 0);
-        if (wasSlow && !on(a) && slowAsked < 2 && p.getBoolean(ASKED, false) && fewFastCores()) {
-            p.edit().putInt(SLOW_ASKED, slowAsked + 1).apply();
+        if (wasSlow && !on(a) && !p.getBoolean(SLOW_NEVER, false) && p.getBoolean(ASKED, false) && fewFastCores()) {
+            float d = a.getResources().getDisplayMetrics().density;
+            // a row of the app's own as the tick: it shows the focus of a controller
+            final boolean[] ticked = {false};
+            android.widget.TextView never = new android.widget.TextView(a);
+            Runnable label = () -> {
+                never.setText((ticked[0] ? "☑  " : "☐  ") + t("Don't show again"));
+                never.setTextColor(ticked[0] ? 0xFFFFC531 : 0xFFF4F8FF);
+            };
+            label.run();
+            never.setTextSize(16);
+            never.setBackgroundResource(R.drawable.dl_row);
+            never.setPadding(Math.round(14 * d), Math.round(10 * d), Math.round(14 * d), Math.round(10 * d));
+            never.setFocusable(true);
+            never.setClickable(true);
+            never.setOnClickListener(v -> { ticked[0] = !ticked[0]; label.run(); });
+            android.widget.FrameLayout box = new android.widget.FrameLayout(a);
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Math.round(12 * d);
+            box.addView(never, lp);
+            // either answer keeps the tick: no more offers after a slow session
+            Runnable keep = () -> { if (ticked[0]) p.edit().putBoolean(SLOW_NEVER, true).apply(); };
             new DlDialog(a).setTitle(t("Turn on the performance mode?"))
                 .setMessage(t("The game ran clearly under 30 FPS for most of your last session. Your device has only two fast CPU cores: the performance mode keeps the game on them and gives the graphics driver a core of its own, which can raise the frame rate a lot. You can switch it off any time under Settings, Video, Performance mode."))
-                .setNegativeButton(t("No thanks"), null)
-                .setPositiveButton(t("Turn on"), (d, w) -> Settings.put(a, KEY, "1"))
+                .setView(box)
+                .setNegativeButton(t("No thanks"), (dlg, w) -> keep.run())
+                .setPositiveButton(t("Turn on"), (dlg, w) -> {
+                    keep.run();
+                    Settings.put(a, KEY, "1");
+                })
                 .show();
             return;
         }
