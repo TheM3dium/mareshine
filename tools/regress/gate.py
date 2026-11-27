@@ -28,7 +28,18 @@ class LoadAfter(gdb.Breakpoint):
             this = gdb.parse_and_eval('this')
             # Game object names are Shift-JIS; other gates can have Japanese
             # names even though the gate we select is ASCII.
-            if this['mName'].string(encoding='cp932', errors='replace') == 'Gate':
+            # The class is declared twice in an Eclipse binary (the decomp's
+            # and SunshineHeaderInterface's, with other member names).
+            name = None
+            for n in ('mName', 'mKeyName', 'name'):
+                try:
+                    name = this.dereference()[n]
+                    break
+                except gdb.error:
+                    pass
+            if name is None:
+                raise gdb.error('no name member')
+            if name.string(encoding='cp932', errors='replace') == 'Gate':
                 state['gate'] = int(this)
                 gdb.execute('set var TFlagManager::smInstance->mCardBools[112] = '
                             'TFlagManager::smInstance->mCardBools[112] | 0x30')
@@ -80,7 +91,10 @@ class Perform(gdb.Breakpoint):
             cue = int(gdb.parse_and_eval('cue'))
             if not state['tele']:
                 state['tele'] = True
-                p = g['mPosition']
+                try:
+                    p = g['mPosition']
+                except gdb.error:
+                    p = g['mTranslation'] # SunshineHeaderInterface's name for it
                 gdb.execute('set var gpMarioPos->x = %f' % float(p['x']))
                 gdb.execute('set var gpMarioPos->y = %f' % (float(p['y']) + 200))
                 gdb.execute('set var gpMarioPos->z = %f' % (float(p['z']) + 600))
@@ -94,7 +108,10 @@ class Perform(gdb.Breakpoint):
                 gdb.execute('set var gpMarioPos->x = %f' % float(ac['x']))
                 gdb.execute('set var gpMarioPos->y = %f' % float(ac['y']))
                 gdb.execute('set var gpMarioPos->z = %f' % float(ac['z']))
-                gdb.execute('set var gpMarioOriginal->mStatus = MARIO_STATUS_JUMP')
+                try:
+                    gdb.execute('set var gpMarioOriginal->mStatus = MARIO_STATUS_JUMP')
+                except gdb.error:
+                    gdb.execute('set var gpMarioOriginal->mState = MARIO_STATUS_JUMP')
                 state['jump'] = 1
             if state['frames'] > 800:
                 report('gave up after 800 frames: rate %f wind %d' % (rate, wind))
