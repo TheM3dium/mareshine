@@ -258,6 +258,7 @@ static const GameMod s_game_mods[] = {{"", nullptr, nullptr, nullptr}};
 #endif
 static const GameMod* s_game_mod;  // the game mod that runs; null: all of them
 static bool s_all_game_mods = true;
+static bool s_all_asked = false;  // SMS_CODE_MODS=1: every game mod, whatever the disc
 
 static bool any_ctor(ctor_t* begin, ctor_t* end)
 {
@@ -294,6 +295,7 @@ extern "C" void sms_mod_activate(void)
 		fprintf(stderr, "[mod] code mods linked in but switched off (SMS_CODE_MODS=0)\n");
 		return;
 	}
+	s_all_asked = e && !strcmp(e, "1");
 	// SMS_CODE_MODS=eclipse (a game mod's name): the shared modules and that one
 	if (e && *e && strcmp(e, "1")) {
 		for (const GameMod& g : s_game_mods)
@@ -358,6 +360,18 @@ extern "C" void sms_mod_start(void)
 				s_game_mod      = &g;
 				s_all_game_mods = false;
 			}
+#if !defined(__APPLE__) && !defined(_WIN32)
+		// None is made for this disc, none was asked for and no plugin
+		// brings one: the game runs as it is. Starting every game mod on the
+		// original disc had them load files it does not have (a null resource
+		// in JPAEmitterLoader_v10::load on the way into Delfino Plaza).
+		const char* plugin = getenv("SMS_PLUGIN");
+		if (s_all_game_mods && !s_all_asked && !(plugin && *plugin)) {
+			fprintf(stderr, "[mod] no game mod for the disc %.6s: code mods off\n", id);
+			s_enabled = false;
+			return;
+		}
+#endif
 	}
 	run_ctors(__start_sms_mod_ctors, __stop_sms_mod_ctors);
 	for (const GameMod& g : s_game_mods)
