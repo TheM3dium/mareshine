@@ -61,6 +61,7 @@ It boots, and the logo, UI sounds, sequences and voice clips play; see Status.
 | `SMS_AUDIO_SWAP=0` | keep DMA pair order (the default swaps the (right, left) DMA pairs for SDL) |
 | `SMS_AUDIO_MASTER_SHIFT=n` | fixed point of the DSP master level (default 15, measured) |
 | `SMS_AUDIO_SLOT_SHIFT=n` | fixed point of `mixChannels` volumes (default 13, measured) |
+| `SMS_AUDIO_FILTERS=0` | no per-voice filters (the biquad and the distance low-pass, PROTOCOL.md, Voice filters): sound effects are then not muffled under water |
 | `SMS_AUDIO_ARAM_DUMP=file[,n]` | write the ARAM image after `n` subframes (default 16000) |
 
 ## Status
