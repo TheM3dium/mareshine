@@ -106,7 +106,13 @@ public class WinterLogoView extends ImageView {
 
     /** Shows the winter logo, with its lights on or off (or the normal logo). */
     void setWinter(boolean on, boolean lights) {
-        setImageResource(on ? R.drawable.mareshine_logo_winter : R.drawable.mareshine_logo);
+        // The picture is set here alone (the layout names none: the normal logo
+        // would be read first and thrown away in winter), and only when it changes.
+        final int picture = on ? R.drawable.mareshine_logo_winter : R.drawable.mareshine_logo;
+        if (picture != mPicture) {
+            mPicture = picture;
+            setImageResource(picture);
+        }
         mWantLights = on && lights;
         mLights = false;
         mLast = 0;
@@ -126,6 +132,7 @@ public class WinterLogoView extends ImageView {
     }
 
     private boolean mWantLights;
+    private int mPicture;
     private static volatile boolean sLoaded;
 
     private void lightsReady() {

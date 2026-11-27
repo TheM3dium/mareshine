@@ -27,8 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:adjustViewBounds="true"
-            android:contentDescription="Mareshine"
-            android:src="@drawable/mareshine_logo" />
+            android:contentDescription="Mareshine" />
 
         <!-- the winter switches: the music's volume and player (with its
              timeline under them), the snow and the lights -->
