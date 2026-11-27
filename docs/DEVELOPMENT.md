@@ -82,6 +82,8 @@ Tools that compare with retail read the Dolphin captures from `$DOLPHIN_ORACLE`.
   Nothing is built: the tool runs `build/linux-32` and `build/linux-64`, and `build-ecl` and `build-ecl64` for Eclipse ([ECLIPSE.md](ECLIPSE.md#building-it)), so build them first, or name other folders with `--build32`, `--build64`, `--ecl32` and `--ecl64`.
   It takes the disc from `rom/` as `run.sh` does, else from `decomp/orig/GMSE01/` or a neighbouring `sms-english` clone's, or `--disc`, and the Eclipse disc from where `tools/mods/get.py` puts it.
   `all` takes about 23 minutes on four cores with llvmpipe, two runs at a time (`--jobs`).
+  The captures depend on the graphics driver, and `baseline.txt` was last recorded in October 2026 with llvmpipe, so on another GPU or a newer tree every run differs from it. To check a change there, run the same checks on the tree before and after it and compare the FAIL lines, which carry the hashes: `--arch 64 --build64 build/linux-64-eclipse --ecl64 build/linux-64-eclipse` does that with one build (the build with the mods' code runs the original disc without them).
+- **Graphics tests:** `ctest` in `build/<preset>/platform/gx` runs the twelve tests of the graphics layer (`platform/gx/tests`: the self-test, widescreen, HD texture replacement in its modes, windows). They need no disc.
   A change that is meant to change what the runs show is recorded with `--record` (which refuses when 32 and 64-bit differ) and the new `baseline.txt` committed with it, saying why the frames changed.
 
 The plaza interior regression is `python3 tools/regress/interiors.py --disc /path/to/GMSE01.iso`.
