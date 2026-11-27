@@ -1048,5 +1048,7 @@
  "Fireworks sound": "Sonido de los fuegos artificiales",
  "The frame is off. Tap again to turn it on.": "Marco desactivado. Toca otra vez para activarlo.",
  "Downloading the winter music…": "Descargando la música de invierno…",
- "Winter music": "Música de invierno"
+ "Winter music": "Música de invierno",
+ "the sync file cannot be read (damaged, or still being uploaded)": "no se puede leer el archivo de sincronización (dañado o aún subiéndose)",
+ "the chosen file is not a Mareshine sync file": "el archivo elegido no es un archivo de sincronización de Mareshine"
 }

@@ -213,6 +213,8 @@ final class Sync {
                 msg = r.summary(app);
                 changed = r.changed();
             } catch (Exception e) {
+                // a wrong file picked: not kept as the sync file, or every sync would fail on it
+                if (e instanceof NotASyncFile && remoteSide instanceof PickedFile) forget(app);
                 msg = t("Sync failed: %s", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 changed = true;
             }
@@ -224,6 +226,10 @@ final class Sync {
                 if (done != null) done.done(m, ch);
             });
         }, "Sync").start();
+    }
+
+    private static final class NotASyncFile extends IOException {
+        NotASyncFile() { super(t("the chosen file is not a Mareshine sync file")); }
     }
 
     static final class Result {
@@ -271,12 +277,14 @@ final class Sync {
         File fetched = new File(c.getCacheDir(), "sync-remote.zip");
         fetched.delete();
         boolean have = side.read(fetched);
+        int entries = 0;
         try (InputStream in = have ? new FileInputStream(fetched) : null) {
             if (in != null) {
                 ZipInputStream z = new ZipInputStream(in);
                 ZipEntry e;
                 byte[] buf = new byte[1 << 16];
                 while ((e = z.getNextEntry()) != null) {
+                    entries++;
                     if (e.isDirectory() || e.getName().contains("..")) continue;
                     File f = new File(inDir, e.getName());
                     f.getParentFile().mkdirs();
@@ -288,11 +296,31 @@ final class Sync {
                     else remoteFiles.put(e.getName(), f);
                 }
             }
-        } catch (java.util.zip.ZipException ignored) {
-            // an empty new file
+        } catch (java.util.zip.ZipException | java.io.EOFException damaged) {
+            // cut off (still uploading at the other end, a download that broke
+            // off) or no zip at all: nothing is taken from it or written to it
+            throw new IOException(t("the sync file cannot be read (damaged, or still being uploaded)"));
         }
+        // A file with something in it that is not a sync file (picked by
+        // mistake under "Use an existing sync file") is never written over.
+        if (have && !"mareshine-sync".equals(remote.optString("format")))
+            throw new NotASyncFile();
         JSONObject remoteParts = remote.optJSONObject("parts");
         if (remoteParts == null) remoteParts = new JSONObject();
+        // Every part the file lists must be in it whole, before anything on
+        // this device is replaced by it: its files give the hash it names.
+        for (Iterator<String> it = remoteParts.keys(); it.hasNext(); ) {
+            String n = it.next();
+            JSONObject rp = remoteParts.optJSONObject(n);
+            String want = rp != null ? rp.optString("hash", null) : null;
+            if (want == null) continue;
+            Part got = new Part();
+            for (Map.Entry<String, File> f : remoteFiles.entrySet())
+                if (belongsTo(n, f.getKey())) got.files.put(f.getKey(), f.getValue());
+            finish(got);
+            if (!want.equals(got.hash))
+                throw new IOException(t("the sync file cannot be read (damaged, or still being uploaded)"));
+        }
 
         Map<String, Part> local = localParts(c, data);
         SharedPreferences p = prefs(c);
