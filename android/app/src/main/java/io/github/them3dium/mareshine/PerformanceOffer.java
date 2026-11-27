@@ -26,64 +26,65 @@ final class PerformanceOffer {
         return "1".equals(Settings.read(c).get(KEY));
     }
 
-    // The game's process leaves this file when a session ran clearly under
-    // 30 FPS with the mode off (platform/gx/src/gx_overlay.cpp tells it); a
-    // file, since the two processes do not share their preferences' memory.
-    private static java.io.File slowMarker(Context c) { return new java.io.File(c.getFilesDir(), "slow-session"); }
-
-    static void slowSession(Context c) {
-        if (on(c)) return;
-        try {
-            new java.io.FileOutputStream(slowMarker(c)).close();
-        } catch (java.io.IOException ignored) {
-        }
-    }
-
     private static final String SLOW_NEVER = "slowNever";
 
+    /** The game's process: whether a slow session is worth the offer below. */
+    static boolean wantsSlowOffer(Context c) {
+        return !on(c) && !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(SLOW_NEVER, false)
+            && fewFastCores();
+    }
+
+    /**
+     * In the game, over its quick menu (which pauses it), when most of two
+     * minutes ran clearly under 30 FPS without the mode (gx_overlay.cpp tells
+     * SunshineActivity): the offer again, each such session until "Don't show
+     * again" is ticked. `turnedOn` runs when the mode was switched on (it
+     * applies after the game restarts), `declined` when it was not.
+     */
+    static void offerInGame(Activity a, Runnable turnedOn, Runnable declined) {
+        SharedPreferences p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        float d = a.getResources().getDisplayMetrics().density;
+        // a row of the app's own as the tick: it shows the focus of a controller
+        final boolean[] ticked = {false};
+        android.widget.TextView never = new android.widget.TextView(a);
+        Runnable label = () -> {
+            never.setText((ticked[0] ? "☑  " : "☐  ") + t("Don't show again"));
+            never.setTextColor(ticked[0] ? 0xFFFFC531 : 0xFFF4F8FF);
+        };
+        label.run();
+        never.setTextSize(16);
+        never.setBackgroundResource(R.drawable.dl_row);
+        never.setPadding(Math.round(14 * d), Math.round(10 * d), Math.round(14 * d), Math.round(10 * d));
+        never.setFocusable(true);
+        never.setClickable(true);
+        never.setOnClickListener(v -> { ticked[0] = !ticked[0]; label.run(); });
+        android.widget.FrameLayout box = new android.widget.FrameLayout(a);
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(12 * d);
+        box.addView(never, lp);
+        // either answer keeps the tick: no more offers after a slow session
+        Runnable keep = () -> { if (ticked[0]) p.edit().putBoolean(SLOW_NEVER, true).apply(); };
+        new DlDialog(a).setTitle(t("Turn on the performance mode?"))
+            .setMessage(t("The game has been running clearly under 30 FPS. Your device has only two fast CPU cores: the performance mode keeps the game on them and gives the graphics driver a core of its own, which can raise the frame rate a lot. It applies after the game restarts, and you can switch it off any time under Settings, Video, Performance mode."))
+            .setView(box)
+            .setCancelable(false)
+            .setNegativeButton(t("No thanks"), (dlg, w) -> {
+                keep.run();
+                if (declined != null) declined.run();
+            })
+            .setPositiveButton(t("Turn on"), (dlg, w) -> {
+                keep.run();
+                Settings.put(a, KEY, "1");
+                if (turnedOn != null) turnedOn.run();
+            })
+            .show();
+    }
+
     // Once per installation, on a device whose fastest tier is one or two of
-    // at least four cores, clearly faster than the rest; and on such a device
-    // again after each session that ran slowly without it, until "Don't show
-    // again" is ticked.
+    // at least four cores, clearly faster than the rest.
     static void offer(Activity a) {
         SharedPreferences p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        java.io.File slow = slowMarker(a);
-        boolean wasSlow = slow.exists();
-        if (wasSlow) slow.delete();
-        if (wasSlow && !on(a) && !p.getBoolean(SLOW_NEVER, false) && p.getBoolean(ASKED, false) && fewFastCores()) {
-            float d = a.getResources().getDisplayMetrics().density;
-            // a row of the app's own as the tick: it shows the focus of a controller
-            final boolean[] ticked = {false};
-            android.widget.TextView never = new android.widget.TextView(a);
-            Runnable label = () -> {
-                never.setText((ticked[0] ? "☑  " : "☐  ") + t("Don't show again"));
-                never.setTextColor(ticked[0] ? 0xFFFFC531 : 0xFFF4F8FF);
-            };
-            label.run();
-            never.setTextSize(16);
-            never.setBackgroundResource(R.drawable.dl_row);
-            never.setPadding(Math.round(14 * d), Math.round(10 * d), Math.round(14 * d), Math.round(10 * d));
-            never.setFocusable(true);
-            never.setClickable(true);
-            never.setOnClickListener(v -> { ticked[0] = !ticked[0]; label.run(); });
-            android.widget.FrameLayout box = new android.widget.FrameLayout(a);
-            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = Math.round(12 * d);
-            box.addView(never, lp);
-            // either answer keeps the tick: no more offers after a slow session
-            Runnable keep = () -> { if (ticked[0]) p.edit().putBoolean(SLOW_NEVER, true).apply(); };
-            new DlDialog(a).setTitle(t("Turn on the performance mode?"))
-                .setMessage(t("The game ran clearly under 30 FPS for most of your last session. Your device has only two fast CPU cores: the performance mode keeps the game on them and gives the graphics driver a core of its own, which can raise the frame rate a lot. You can switch it off any time under Settings, Video, Performance mode."))
-                .setView(box)
-                .setNegativeButton(t("No thanks"), (dlg, w) -> keep.run())
-                .setPositiveButton(t("Turn on"), (dlg, w) -> {
-                    keep.run();
-                    Settings.put(a, KEY, "1");
-                })
-                .show();
-            return;
-        }
         if (p.getBoolean(ASKED, false)) return;
         if (on(a) || !fewFastCores()) {
             p.edit().putBoolean(ASKED, true).apply();

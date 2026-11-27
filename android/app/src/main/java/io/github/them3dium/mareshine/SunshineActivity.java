@@ -487,7 +487,9 @@ public class SunshineActivity extends SDLActivity {
             return true;
         }
         if (command == COMMAND_SLOW) {
-            PerformanceOffer.slowSession(this);
+            // over the quick menu, which pauses the game
+            if (PerformanceOffer.wantsSlowOffer(this))
+                startActivity(new Intent(this, GameMenuActivity.class).putExtra(GameMenuActivity.EXTRA_SLOW_OFFER, true));
             return true;
         }
         if (command == COMMAND_HINT && param instanceof Integer) {

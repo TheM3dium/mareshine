@@ -38,7 +38,19 @@ public class GameMenuActivity extends AppActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildUi();
+        // opened by the game itself after it ran slowly for a while: the
+        // performance mode's offer on top, with the game paused (it came
+        // unasked, in the middle of playing); declined, the game goes on at once
+        if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_SLOW_OFFER, false)) {
+            setPaused(true);
+            PerformanceOffer.offerInGame(this, () -> {
+                mSettingsChanged = true;
+                tvNote.setText(t("Changes apply after \"Restart game\"."));
+            }, this::finish);
+        }
     }
+
+    static final String EXTRA_SLOW_OFFER = "slow_offer";
 
     @Override
     protected void onResume() {
