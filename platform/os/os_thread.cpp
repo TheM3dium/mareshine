@@ -42,6 +42,7 @@ struct Host {
 	u64 last_ran;
 	unsigned spin_misses; // switches in a row whose spin ran out before the turn came
 	unsigned spin_skips;  // switches that did not spin since the last that did
+	void* stack;          // its LowStack on 64-bit hosts (set when its thread is created)
 };
 
 pthread_mutex_t g_cpu = PTHREAD_MUTEX_INITIALIZER;
@@ -164,29 +165,76 @@ struct LowStack {
 	pthread_t th;
 	bool used;
 	void* argument;
+	// Set by the thread on this stack when it is about to end and needs g_cpu
+	// no more (stack_ending): joining it then only waits for its exit.
+	std::atomic<bool> ending;
 };
 std::vector<LowStack*> g_low_stacks;
+unsigned g_low_stack_reuses;
+thread_local LowStack* t_low_stack; // the calling host thread's own
+
+// SMS_TEST_STACK_ENDING=1: glibc hosts take the way of those without a
+// tryjoin (Android's bionic, macOS), to test it on a PC; it also logs every
+// new stack.
+bool stack_ending_test()
+{
+	static const bool on = getenv("SMS_TEST_STACK_ENDING") != NULL;
+	return on;
+}
+
+// A host thread calls this right before it ends, after it has given up g_cpu.
+void stack_ending()
+{
+	if (t_low_stack)
+		t_low_stack->ending.store(true, std::memory_order_release);
+}
+
+// True once the last thread on this stack is gone (it has been joined).
+bool low_stack_free(LowStack* ls)
+{
+#ifdef __GLIBC__
+	if (!stack_ending_test() && pthread_tryjoin_np(ls->th, NULL) == 0)
+		return true;
+#elif defined(_WIN64)
+	return _pthread_tryjoin(ls->th, NULL) == 0;
+#endif
+#ifndef _WIN64
+	// No tryjoin on this host, or the thread is in its last steps: it said that
+	// it is ending, so the join returns as soon as it has left its stack.
+	// (g_cpu is held here; a thread that has called stack_ending never takes
+	// it again.)
+	if (ls->ending.load(std::memory_order_acquire))
+		return pthread_join(ls->th, NULL) == 0;
+#endif
+	return false;
+}
 
 LowStack* low_stack()
 {
 	for (LowStack* ls : g_low_stacks) {
 		if (!ls->used)
 			return ls->used = true, ls;
-#ifdef __GLIBC__
-		if (pthread_tryjoin_np(ls->th, NULL) == 0)
+		if (low_stack_free(ls)) {
+			ls->ending.store(false, std::memory_order_release);
+			g_low_stack_reuses++;
 			return ls;
-#elif defined(_WIN64)
-		if (_pthread_tryjoin(ls->th, NULL) == 0)
-			return ls;
-#endif
+		}
 	}
 	void* p = port_low_alloc(kLowStackSize);
 	if (!p) {
-		port_log("[os] no memory below 2 GiB for a thread stack\n");
+		port_log("[os] no memory below 2 GiB for a thread stack (%zu in use, %u reuses)\n", g_low_stacks.size(),
+		         g_low_stack_reuses);
 		abort();
 	}
-	LowStack* ls = new LowStack{p, pthread_t(), true, NULL};
+	LowStack* ls = new LowStack();
+	ls->base     = p;
+	ls->used     = true;
+	ls->argument = NULL;
+	ls->ending.store(false, std::memory_order_relaxed);
 	g_low_stacks.push_back(ls);
+	// a count that keeps growing over hours means stacks are not coming back
+	if (stack_ending_test() || g_low_stacks.size() % 32 == 0)
+		port_log("[os] thread stack %zu (%u reuses so far)\n", g_low_stacks.size(), g_low_stack_reuses);
 	return ls;
 }
 #ifdef _WIN64
@@ -196,6 +244,8 @@ void* windows_host_entry(void* argument)
 	return port_win64_stack_call(stack->base, kLowStackSize, host_entry, stack->argument);
 }
 #endif
+#else
+void stack_ending() {} // 32-bit hosts: detached threads on stacks of their own
 #endif
 
 // Monotonic nanoseconds, cheap enough to poll (macOS's clock_gettime is not,
@@ -297,6 +347,7 @@ void switch_to(OSThread* self, OSThread* next, bool exiting)
 #else
 		pthread_attr_setstack(&a, ls->base, kLowStackSize);
 #endif
+		hn->stack = ls;
 #else
 		pthread_attr_setstacksize(&a, 1 << 20);
 		pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
@@ -322,6 +373,7 @@ void switch_to(OSThread* self, OSThread* next, bool exiting)
 #ifdef _WIN64
 		port_win64_thread_exit();
 #else
+		stack_ending();
 		pthread_exit(NULL);
 #endif
 	}
@@ -333,18 +385,24 @@ void switch_to(OSThread* self, OSThread* next, bool exiting)
 		}
 		pthread_mutex_lock(&g_cpu);
 	}
-	while (g_cur != self) {
-		pthread_cond_wait(&hs->cv, &g_cpu);
+	for (;;) {
 		// A cancelled host never runs again, even when its OSThread object
 		// has since been recreated and scheduled (it then has a new Host).
+		// Checked before the first wait too: a host that was still on its way
+		// out (spinning, or waiting for g_cpu) when its thread object was
+		// recreated and resumed would otherwise take the new one's turn.
 		if (hs->cancelled && (g_cur != self || host_of(self) != hs)) {
 			pthread_mutex_unlock(&g_cpu);
 #ifdef _WIN64
 			port_win64_thread_exit();
 #else
+			stack_ending();
 			pthread_exit(NULL);
 #endif
 		}
+		if (g_cur == self)
+			break;
+		pthread_cond_wait(&hs->cv, &g_cpu);
 	}
 	g_irq_enabled = hs->irq_enabled;
 }
@@ -437,10 +495,14 @@ void* host_entry(void* p)
 	OSThread* self = (OSThread*)p;
 	pthread_mutex_lock(&g_cpu);
 	Host* h = host_of(self);
+#if UINTPTR_MAX > 0xFFFFFFFFu
+	t_low_stack = (LowStack*)h->stack;
+#endif
 	while (g_cur != self || host_of(self) != h) {
 		pthread_cond_wait(&h->cv, &g_cpu);
 		if (h->cancelled) { // cancelled before it ever ran
 			pthread_mutex_unlock(&g_cpu);
+			stack_ending();
 			return NULL;
 		}
 	}
