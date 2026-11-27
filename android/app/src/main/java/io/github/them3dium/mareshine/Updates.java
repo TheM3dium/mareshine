@@ -17,7 +17,6 @@ import android.os.Looper;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -130,15 +129,14 @@ final class Updates {
 
     // From the settings: always asks GitHub and says what it found.
     static void manualCheck(Activity a) {
-        Toast.makeText(a, t("Checking for updates…"), Toast.LENGTH_SHORT).show();
+        Notice.show(a, t("Checking for updates…"), false);
         check(a, (r, err) -> {
             if (err == null) remember(a, r);
             if (a.isFinishing() || a.isDestroyed()) return;
             if (err != null) {
-                Toast.makeText(a, t("Could not check for updates: %s", err), Toast.LENGTH_LONG).show();
+                Notice.show(a, t("Could not check for updates: %s", err), true);
             } else if (r == null) {
-                Toast.makeText(a, t("Mareshine is up to date (%s).", CrashLog.BuildConfigInfo.version(a)),
-                    Toast.LENGTH_LONG).show();
+                Notice.show(a, t("Mareshine is up to date (%s).", CrashLog.BuildConfigInfo.version(a)), true);
             } else {
                 ask(a, r, null);
             }
@@ -206,7 +204,7 @@ final class Updates {
     // than the betas before it (docs/RELEASES.md); the data folder stays.
     static void backToStable(Activity a) {
         Handler main = new Handler(Looper.getMainLooper());
-        Toast.makeText(a, t("Looking for the stable version…"), Toast.LENGTH_SHORT).show();
+        Notice.show(a, t("Looking for the stable version…"), false);
         new Thread(() -> {
             Release r = null;
             String error = null;
@@ -473,7 +471,7 @@ final class Updates {
                 s.commit(PendingIntent.getBroadcast(a, id, done, flags).getIntentSender());
             }
         } catch (Exception e) {
-            Toast.makeText(a, t("The update could not be installed: %s", e.getMessage()), Toast.LENGTH_LONG).show();
+            Notice.show(a, t("The update could not be installed: %s", e.getMessage()), true);
         }
     }
 
@@ -491,8 +489,7 @@ final class Updates {
                 }
             } else if (status != PackageInstaller.STATUS_SUCCESS) {
                 String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                Toast.makeText(c, t("The update could not be installed: %s", msg != null ? msg : "?"),
-                    Toast.LENGTH_LONG).show();
+                Notice.show(c, t("The update could not be installed: %s", msg != null ? msg : "?"), true);
             }
         }
     }

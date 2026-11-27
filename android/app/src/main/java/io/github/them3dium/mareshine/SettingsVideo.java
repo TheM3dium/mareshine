@@ -158,7 +158,7 @@ final class SettingsVideo extends SettingsSection {
             for (int k = 0; k < PRESET_KEYS.length; k++) mSettings.put(PRESET_KEYS[k], PRESETS[0][k + 1]);
             mSettings.put("aspect", "keep");
             saved();
-            android.widget.Toast.makeText(s, t("Video settings reset to Recommended (HD)."), android.widget.Toast.LENGTH_SHORT).show();
+            Notice.show(s, t("Video settings reset to Recommended (HD)."), false);
         }));
     }
 }

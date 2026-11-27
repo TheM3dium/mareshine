@@ -3,7 +3,6 @@ package io.github.them3dium.mareshine;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.widget.Toast;
 
 import static io.github.them3dium.mareshine.L.t;
 
@@ -37,7 +36,7 @@ final class Pickers {
             a.startActivityForResult(i, request);
             return true;
         } catch (ActivityNotFoundException e) {
-            Toast.makeText(a, t("This device has no file picker."), Toast.LENGTH_LONG).show();
+            Notice.show(a, t("This device has no file picker."), true);
             return false;
         }
     }

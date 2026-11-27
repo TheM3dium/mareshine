@@ -53,7 +53,7 @@ Two processes: the launcher and its screens, and the game (`:game`, `SunshineAct
 - **Syncing and updates:** `Sync`, `WifiSync`, `WifiSyncActivity`, `Updates`, `ShaderService` (shaders compiled while the menu shows).
 - **The winter event:** `Winter`, `SnowView`, `WinterLogoView`, `WinterTimeline`, `MusicGlowDrawable`, `WinterFrame`, `WinterMusic` (their downloads go through `Fetch`).
 - **Offers on the main menu:** `PerformanceOffer`, `AngleOffer`.
-- **Look and language:** `AppActivity` (every screen's base: layout, system bars), `DlDialog`, `MenuDialog`, `L`.
+- **Look and language:** `AppActivity` (every screen's base: layout, system bars), `DlDialog`, `MenuDialog`, `Notice` (the short notices at the bottom), `L`.
 
 ## The graphics (`platform/gx/src/`)
 

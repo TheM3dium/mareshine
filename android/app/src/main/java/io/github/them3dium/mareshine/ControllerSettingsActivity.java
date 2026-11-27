@@ -18,7 +18,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -154,11 +153,10 @@ public class ControllerSettingsActivity extends AppActivity implements InputMana
 
         DataDir.ensureLayout(this);
         if (Settings.write(this, mSettings)) {
-            Toast.makeText(this, t("Controller settings saved."), Toast.LENGTH_SHORT).show();
+            Notice.show(this, t("Controller settings saved."), false);
             finish();
         } else {
-            Toast.makeText(this, t("Error saving settings.txt: %s", DataDir.settingsFile(this).getAbsolutePath()),
-                Toast.LENGTH_LONG).show();
+            Notice.show(this, t("Error saving settings.txt: %s", DataDir.settingsFile(this).getAbsolutePath()), true);
         }
     }
 
@@ -240,7 +238,7 @@ public class ControllerSettingsActivity extends AppActivity implements InputMana
         mCapturing = null;
         overlay.setVisibility(View.GONE);
         mHandler.removeCallbacks(mCaptureTimeout);
-        if (toast != null) Toast.makeText(this, t(toast), Toast.LENGTH_SHORT).show();
+        if (toast != null) Notice.show(this, t(toast), false);
     }
 
     private void assign(String code) {
@@ -323,7 +321,7 @@ public class ControllerSettingsActivity extends AppActivity implements InputMana
                 }
                 String code = keyToCode(event.getKeyCode());
                 if (code != null) assign(code);
-                else Toast.makeText(this, t("This button cannot be used, try another one."), Toast.LENGTH_SHORT).show();
+                else Notice.show(this, t("This button cannot be used, try another one."), false);
             }
             return true; // swallow everything (B / Back must not close the screen)
         }

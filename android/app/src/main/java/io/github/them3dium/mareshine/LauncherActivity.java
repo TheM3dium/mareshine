@@ -14,7 +14,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.File;
 import java.util.Locale;
@@ -389,7 +388,7 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
     private void applyDataDir(Uri treeUri) {
         File dir = DataDir.fromTreeUri(treeUri);
         if (dir == null) {
-            Toast.makeText(this, t("This folder is not supported"), Toast.LENGTH_LONG).show();
+            Notice.show(this, t("This folder is not supported"), true);
             return;
         }
         File old = DataDir.get(this);
@@ -411,7 +410,7 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
                         .show();
                     return;
                 }
-                Toast.makeText(this, t("Data folder:\n%s", dir.getAbsolutePath()), Toast.LENGTH_LONG).show();
+                Notice.show(this, t("Data folder:\n%s", dir.getAbsolutePath()), true);
                 refreshDataDirUi();
                 lookAtDisc();
             });
@@ -455,7 +454,7 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
             if (hasAllFilesAccess()) {
                 openDataDirPicker();
             } else {
-                Toast.makeText(this, t("Without \"All files access\" the default folder is kept"), Toast.LENGTH_LONG).show();
+                Notice.show(this, t("Without \"All files access\" the default folder is kept"), true);
             }
             return;
         }
@@ -514,15 +513,15 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
         // sync (it would change the saves under the running game)
         if (gameRunning()) {
             if (GameMenuActivity.restartPending(this))
-                Toast.makeText(this, t("Some changes take effect after RESTART."), Toast.LENGTH_LONG).show();
+                Notice.show(this, t("Some changes take effect after RESTART."), true);
             startSunshineNow();
             return;
         }
         if (Sync.configured(this) && !mSyncBeforeStart) {
             mSyncBeforeStart = true;
-            Toast.makeText(this, t("Syncing…"), Toast.LENGTH_SHORT).show();
+            Notice.show(this, t("Syncing…"), false);
             Sync.run(this, (msg, changed) -> {
-                if (changed && msg != null) Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                if (changed && msg != null) Notice.show(this, msg, true);
                 launchSunshine();
                 mSyncBeforeStart = false;
             });
@@ -572,7 +571,7 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
         boolean wasRunning = gameRunning();
         endGame("game quit from the main menu");
         if (wasRunning && Sync.configured(this)) {
-            Toast.makeText(this, t("Syncing…"), Toast.LENGTH_SHORT).show();
+            Notice.show(this, t("Syncing…"), false);
             later(() -> Sync.run(this, (msg, changed) -> finishAffinity()), 600);
             return;
         }
@@ -591,7 +590,7 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
     private void syncAfterGame() {
         if (!Sync.configured(this)) return;
         later(() -> { if (!gameRunning()) Sync.run(this, (msg, changed) -> {
-            if (changed && msg != null) Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            if (changed && msg != null) Notice.show(this, msg, true);
         }); }, 1500); // the game's process needs a moment to go away
     }
 
@@ -657,14 +656,14 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
         if (code != null && !mModLanguageReady) {
             final File us = disc;
             if (!ModLanguage.ready(this, mod, code, us))
-                Toast.makeText(this, t("Preparing the language for %s…", mod.name), Toast.LENGTH_SHORT).show();
+                Notice.show(this, t("Preparing the language for %s…", mod.name), false);
             new Thread(() -> {
                 File skip = ModLanguage.prepare(this, mod, code, us);
                 runOnUiThread(() -> {
                     int pct = skip != null ? ModLanguage.percent(skip) : -1;
                     if (pct >= 0 && pct < 100)
-                        Toast.makeText(this, t("%1$s: %2$d%% translated. Texts the mod changed stay in English.",
-                            mod.name, pct), Toast.LENGTH_LONG).show();
+                        Notice.show(this, t("%1$s: %2$d%% translated. Texts the mod changed stay in English.",
+                            mod.name, pct), true);
                     mModLanguageReady = true;
                     startSunshineNow();
                     mModLanguageReady = false;

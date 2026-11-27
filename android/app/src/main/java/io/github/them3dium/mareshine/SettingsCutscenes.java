@@ -56,7 +56,7 @@ final class SettingsCutscenes extends SettingsSection {
     // In the game's menu: a setting the game reads when it starts
     void restartNote() {
         if (mInGame)
-            android.widget.Toast.makeText(s, t("Takes effect after the game restarts."), android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(s, t("Takes effect after the game restarts."), true);
     }
 
     String cutsceneState() {
@@ -131,14 +131,13 @@ final class SettingsCutscenes extends SettingsSection {
                 toggleFrame();
             } else {
                 mFrameHint = now;
-                android.widget.Toast.makeText(s, t(CutscenePack.FRAME_OFF_HINT), android.widget.Toast.LENGTH_LONG).show();
+                Notice.show(s, t(CutscenePack.FRAME_OFF_HINT), true);
             }
             return;
         }
         String mod = Mods.frameModName(s);
         if (mod != null) {
-            android.widget.Toast.makeText(s, t("The frame of the mod %s is used. Turn the mod off to choose here.", mod),
-                android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(s, t("The frame of the mod %s is used. Turn the mod off to choose here.", mod), true);
             return;
         }
         String st = mSettings.getOrDefault(CutscenePack.FRAME_STYLE_SETTING, "auto");
@@ -160,8 +159,7 @@ final class SettingsCutscenes extends SettingsSection {
             return;
         }
         if (!ensureFrameFile()) {
-            android.widget.Toast.makeText(s, t("Put a PNG image at %s first.", frameFile().getAbsolutePath()),
-                android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(s, t("Put a PNG image at %s first.", frameFile().getAbsolutePath()), true);
             return;
         }
         mSettings.put(FRAME_SETTING, frameFile().getAbsolutePath());
@@ -177,12 +175,12 @@ final class SettingsCutscenes extends SettingsSection {
             return;
         }
         if (mInGame) {
-            android.widget.Toast.makeText(s, t("Quit to the main menu to change this."), android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(s, t("Quit to the main menu to change this."), true);
             return;
         }
         if (!mp4Ready()) {
             if (!CutscenePack.complete(s)) {
-                android.widget.Toast.makeText(s, t("Install the HD cutscenes first."), android.widget.Toast.LENGTH_LONG).show();
+                Notice.show(s, t("Install the HD cutscenes first."), true);
                 return;
             }
             dialog().setTitle(t("Convert the HD cutscenes to MP4?"))
@@ -223,7 +221,7 @@ final class SettingsCutscenes extends SettingsSection {
 
     void askCutscenes() {
         if (mInGame) {
-            android.widget.Toast.makeText(s, t("Quit to the main menu to change this."), android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(s, t("Quit to the main menu to change this."), true);
             return;
         }
         dialog().setTitle(t("Install the HD cutscenes?"))

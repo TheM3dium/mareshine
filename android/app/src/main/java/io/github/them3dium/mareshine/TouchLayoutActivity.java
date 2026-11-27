@@ -19,7 +19,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -144,7 +143,7 @@ public class TouchLayoutActivity extends AppActivity {
         m.put("SMS_TOUCH_R_SLIDER", mSlider ? "1" : "0");
         m.put("SMS_TOUCH_R_SLIDE", String.format(Locale.ROOT, "%.3f", mSlide));
         Settings.write(this, m);
-        Toast.makeText(this, t("Touch layout saved. In the game it applies as soon as you go back to it."), Toast.LENGTH_LONG).show();
+        Notice.show(this, t("Touch layout saved. In the game it applies as soon as you go back to it."), true);
         finish();
     }
 

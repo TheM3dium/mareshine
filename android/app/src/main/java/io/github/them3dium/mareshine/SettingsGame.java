@@ -101,8 +101,7 @@ final class SettingsGame extends SettingsSection {
                 }
                 if (i == 0) {
                     if (mInGame)
-                        android.widget.Toast.makeText(ctx(), t("Only in the main menu, not while the game runs."),
-                            android.widget.Toast.LENGTH_SHORT).show();
+                        Notice.show(ctx(), t("Only in the main menu, not while the game runs."), false);
                     else
                         startActivity(new Intent(s, LanguagePackActivity.class));
                 } else {

@@ -13,7 +13,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
-import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -87,8 +86,7 @@ final class LogShare {
             file = null;
         }
         if (file == null) {
-            Toast.makeText(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."),
-                Toast.LENGTH_LONG).show();
+            Notice.show(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."), true);
             return;
         }
         Uri uri = Uri.parse("content://" + AUTHORITY + "/" + Uri.encode(file.getName()));
@@ -101,7 +99,7 @@ final class LogShare {
         try {
             a.startActivity(Intent.createChooser(send, t("Share log")));
         } catch (Exception e) {
-            Toast.makeText(a, t("No app to share with was found."), Toast.LENGTH_LONG).show();
+            Notice.show(a, t("No app to share with was found."), true);
         }
     }
 
@@ -114,8 +112,7 @@ final class LogShare {
             file = null;
         }
         if (file == null) {
-            Toast.makeText(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."),
-                Toast.LENGTH_LONG).show();
+            Notice.show(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."), true);
             return;
         }
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -125,7 +122,7 @@ final class LogShare {
         try {
             a.startActivityForResult(i, request);
         } catch (Exception e) {
-            Toast.makeText(a, t("The log could not be saved."), Toast.LENGTH_LONG).show();
+            Notice.show(a, t("The log could not be saved."), true);
         }
     }
 
@@ -137,17 +134,16 @@ final class LogShare {
             byte[] buf = new byte[1 << 16];
             int n;
             while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-            Toast.makeText(a, t("Log saved."), Toast.LENGTH_SHORT).show();
+            Notice.show(a, t("Log saved."), false);
         } catch (Exception e) {
-            Toast.makeText(a, t("The log could not be saved."), Toast.LENGTH_LONG).show();
+            Notice.show(a, t("The log could not be saved."), true);
         }
     }
 
     static void copy(Activity a) {
         File log = new File(CrashLog.dir(a), "game.log");
         if (!log.isFile() || log.length() == 0) {
-            Toast.makeText(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."),
-                Toast.LENGTH_LONG).show();
+            Notice.show(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."), true);
             return;
         }
         String text;
@@ -160,7 +156,7 @@ final class LogShare {
             text = new String(b, "UTF-8");
             if (from > 0) text = "[log] (only the last " + (CLIPBOARD_BYTES / 1024) + " KB)\n" + text.substring(text.indexOf('\n') + 1);
         } catch (IOException e) {
-            Toast.makeText(a, t("The log could not be read."), Toast.LENGTH_LONG).show();
+            Notice.show(a, t("The log could not be read."), true);
             return;
         }
         // the newest ANR report (AnrLog) too, its start: the frozen main thread comes first
@@ -177,7 +173,7 @@ final class LogShare {
         if (cm == null) return;
         cm.setPrimaryClip(ClipData.newPlainText("Mareshine log", text));
         // Android 13 confirms a copy itself, but not every phone maker's version does
-        Toast.makeText(a, t("Log copied."), Toast.LENGTH_SHORT).show();
+        Notice.show(a, t("Log copied."), false);
     }
 
     // Serves the copies in the cache to the app the logs are shared with

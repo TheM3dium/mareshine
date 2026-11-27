@@ -70,9 +70,9 @@ public class GameMenuActivity extends AppActivity {
         View sync = findViewById(R.id.btnSync);
         sync.setVisibility(Sync.configured(this) ? View.VISIBLE : View.GONE);
         sync.setOnClickListener(v -> {
-            android.widget.Toast.makeText(this, t("Syncing…"), android.widget.Toast.LENGTH_SHORT).show();
+            Notice.show(this, t("Syncing…"), false);
             Sync.run(this, true, (msg, changed) -> {
-                if (msg != null) android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                if (msg != null) Notice.show(this, msg, true);
             });
         });
         findViewById(R.id.btnSound).setOnClickListener(v -> showSound());
@@ -99,8 +99,7 @@ public class GameMenuActivity extends AppActivity {
     private void showWarpWorlds() {
         java.util.List<Warp.Entry> all = Warp.list();
         if (all == null || all.isEmpty()) {
-            android.widget.Toast.makeText(this, t("The level list is not ready yet. Try again in a moment."),
-                android.widget.Toast.LENGTH_SHORT).show();
+            Notice.show(this, t("The level list is not ready yet. Try again in a moment."), false);
             return;
         }
         java.util.List<String> worlds = new java.util.ArrayList<>();
@@ -132,13 +131,11 @@ public class GameMenuActivity extends AppActivity {
                     e.area = Integer.parseInt(f[0]);
                     e.episode = f.length > 1 ? Integer.parseInt(f[1]) : 0;
                 } catch (NumberFormatException | ArrayIndexOutOfBoundsException ex) {
-                    android.widget.Toast.makeText(this, t("Type two numbers, for example 2,0."),
-                        android.widget.Toast.LENGTH_SHORT).show();
+                    Notice.show(this, t("Type two numbers, for example 2,0."), false);
                     return;
                 }
                 if (!Warp.ready()) {
-                    android.widget.Toast.makeText(this, t("Warps work in a level, once it has loaded."),
-                        android.widget.Toast.LENGTH_SHORT).show();
+                    Notice.show(this, t("Warps work in a level, once it has loaded."), false);
                     return;
                 }
                 Warp.go(e);
@@ -158,8 +155,7 @@ public class GameMenuActivity extends AppActivity {
         new DlDialog(this).setTitle(world)
             .setItems(names.toArray(new String[0]), (d, w) -> {
                 if (!Warp.ready()) {
-                    android.widget.Toast.makeText(this, t("Warps work in a level, once it has loaded."),
-                        android.widget.Toast.LENGTH_SHORT).show();
+                    Notice.show(this, t("Warps work in a level, once it has loaded."), false);
                     return;
                 }
                 Warp.go(eps.get(w));

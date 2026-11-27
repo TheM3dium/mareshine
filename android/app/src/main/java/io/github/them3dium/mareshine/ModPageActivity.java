@@ -608,7 +608,7 @@ public class ModPageActivity extends AppActivity {
                     refresh();
                 } else {
                     mFrameHint = now;
-                    android.widget.Toast.makeText(this, t(CutscenePack.FRAME_OFF_HINT), android.widget.Toast.LENGTH_LONG).show();
+                    Notice.show(this, t(CutscenePack.FRAME_OFF_HINT), true);
                 }
                 return;
             }

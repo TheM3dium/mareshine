@@ -8,7 +8,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
@@ -230,7 +229,7 @@ final class LauncherDisc {
             onUi(() -> {
                 mWaitText.setVisibility(View.GONE);
                 if (found == null) {
-                    Toast.makeText(mActivity, t("Could not open the selected file."), Toast.LENGTH_LONG).show();
+                    Notice.show(mActivity, t("Could not open the selected file."), true);
                 } else if (!found.ok) {
                     message(t("❌ This file will not work"), found.summary + "\n\n" + t("Nothing was copied."));
                 } else if (bytes > 0 && room < bytes + (64L << 20)) {
@@ -280,7 +279,7 @@ final class LauncherDisc {
             onUi(() -> {
                 mCopyRunning = false;
                 waitEnd();
-                if (problem == null) Toast.makeText(mActivity, t("ISO copied successfully."), Toast.LENGTH_SHORT).show();
+                if (problem == null) Notice.show(mActivity, t("ISO copied successfully."), false);
                 look();
                 if (problem != null)
                     message(t("Error copying the ISO"), t("An error occurred while copying the file: %s", problem));
@@ -322,7 +321,7 @@ final class LauncherDisc {
 
     /** "Please select a valid ISO first." */
     void noDisc() {
-        Toast.makeText(mActivity, t("Please select a valid ISO first."), Toast.LENGTH_SHORT).show();
+        Notice.show(mActivity, t("Please select a valid ISO first."), false);
     }
 
     private interface Work<T> {
@@ -386,7 +385,7 @@ final class LauncherDisc {
                     differs(hash);
                     return;
                 }
-                Toast.makeText(mActivity, t("✅ ISO verified: matches the Redump dump."), Toast.LENGTH_LONG).show();
+                Notice.show(mActivity, t("✅ ISO verified: matches the Redump dump."), true);
                 if (thenPlay) mHost.discAccepted();
             });
     }

@@ -7,7 +7,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.EditText;
-import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -111,8 +110,7 @@ final class ReportSend {
     // --- building and sending ------------------------------------------------------
 
     private static void noLog(Activity a) {
-        Toast.makeText(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."),
-            Toast.LENGTH_LONG).show();
+        Notice.show(a, t("There is no log yet. Turn on logs, play until the problem happens, then try again."), true);
     }
 
     // the logs as Share log puts them together, cleaned; null without a log
@@ -208,7 +206,7 @@ final class ReportSend {
     private static void send(Activity a, String reason, String note) {
         final Context app = a.getApplicationContext();
         final Handler main = new Handler(Looper.getMainLooper());
-        Toast.makeText(a, t("Sending…"), Toast.LENGTH_SHORT).show();
+        Notice.show(a, t("Sending…"), false);
         new Thread(() -> {
             String text = build(app), result;
             if (text != null) text = disc(app, true) + text;
@@ -240,7 +238,7 @@ final class ReportSend {
             final boolean sent = ok;
             main.post(() -> {
                 if (a.isFinishing() || a.isDestroyed()) {
-                    Toast.makeText(app, msg, Toast.LENGTH_LONG).show();
+                    Notice.show(app, msg, true);
                     return;
                 }
                 new DlDialog(a).setTitle(sent ? t("Report sent") : t("Send to developer"))

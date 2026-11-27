@@ -93,9 +93,9 @@ final class SettingsOther extends SettingsSection {
             },
             () -> {
                 if (!Sync.configured(ctx())) { chooseSyncFile(); return; }
-                android.widget.Toast.makeText(s, t("Syncing…"), android.widget.Toast.LENGTH_SHORT).show();
+                Notice.show(s, t("Syncing…"), false);
                 Sync.run(s, (msg, changed) -> {
-                    if (msg != null) android.widget.Toast.makeText(s, msg, android.widget.Toast.LENGTH_LONG).show();
+                    if (msg != null) Notice.show(s, msg, true);
                     refreshValues();
                 });
             });
@@ -222,7 +222,7 @@ final class SettingsOther extends SettingsSection {
                 s.getSharedPreferences(SettingsActivity.PREFS, Context.MODE_PRIVATE).edit().remove(SettingsActivity.PREF_AUTOSTART).apply();
                 CrashLog.setEnabled(s, true);
                 refreshValues();
-                android.widget.Toast.makeText(s, t("All settings reset to their defaults."), android.widget.Toast.LENGTH_SHORT).show();
+                Notice.show(s, t("All settings reset to their defaults."), false);
             })
             .setNegativeButton(t("Cancel"), null)
             .show();
@@ -261,7 +261,7 @@ final class SettingsOther extends SettingsSection {
         try {
             s.startActivityForResult(i, request);
         } catch (android.content.ActivityNotFoundException e) {
-            android.widget.Toast.makeText(s, t("This device has no file picker."), android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(s, t("This device has no file picker."), true);
         }
     }
 }

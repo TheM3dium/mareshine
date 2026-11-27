@@ -11,7 +11,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -125,7 +124,7 @@ public class WifiSyncActivity extends AppActivity {
                     + (ip != null ? "\n" + t("Address: %s", ip + ":" + port) : ""));
             }
             @Override public void synced(String message, boolean changed) {
-                Toast.makeText(WifiSyncActivity.this, message, Toast.LENGTH_LONG).show();
+                Notice.show(WifiSyncActivity.this, message, true);
             }
             @Override public void failed(String message) {
                 mOwn.setText(t("Cannot share this device: %s", message));
@@ -204,7 +203,7 @@ public class WifiSyncActivity extends AppActivity {
                     int p = Integer.parseInt(a.substring(colon + 1));
                     askCode(h, h, p);
                 } catch (Exception e) {
-                    Toast.makeText(this, t("That is not an address like 192.168.1.20:41234."), Toast.LENGTH_LONG).show();
+                    Notice.show(this, t("That is not an address like 192.168.1.20:41234."), true);
                 }
             })
             .setNegativeButton(t("Cancel"), null)
@@ -213,9 +212,9 @@ public class WifiSyncActivity extends AppActivity {
 
     private void syncWith(String host, int port, String code) {
         if (code.isEmpty()) return;
-        Toast.makeText(this, t("Syncing…"), Toast.LENGTH_SHORT).show();
+        Notice.show(this, t("Syncing…"), false);
         Sync.run(this, new WifiSync.Peer(host, port, code), (msg, changed) -> {
-            if (msg != null) Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            if (msg != null) Notice.show(this, msg, true);
         });
     }
 }

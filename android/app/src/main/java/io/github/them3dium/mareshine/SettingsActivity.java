@@ -271,11 +271,11 @@ public class SettingsActivity extends AppActivity {
         refreshValues();
         if (any && mGameInBackground && !mBackgroundNoted) {
             mBackgroundNoted = true;
-            android.widget.Toast.makeText(this, t("Takes effect after the game restarts."), android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(this, t("Takes effect after the game restarts."), true);
         }
         if (changed > 0 && Achievements.addProgress(this, "sms.fun.fine_tuner", changed, 120))
-            android.widget.Toast.makeText(this, "✨  " + t("Secret achievement unlocked") + ": "
-                + Achievements.title(this, "sms.fun.fine_tuner"), android.widget.Toast.LENGTH_LONG).show();
+            Notice.show(this, "✨  " + t("Secret achievement unlocked") + ": "
+                + Achievements.title(this, "sms.fun.fine_tuner"), true);
     }
 
     private boolean isSlider(String key) {
@@ -1112,9 +1112,9 @@ public class SettingsActivity extends AppActivity {
                 && data != null && data.getData() != null) {
             Sync.setUri(this, data.getData());
             refreshValues();
-            android.widget.Toast.makeText(this, t("Syncing…"), android.widget.Toast.LENGTH_SHORT).show();
+            Notice.show(this, t("Syncing…"), false);
             Sync.run(this, (msg, changed) -> {
-                if (msg != null) android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                if (msg != null) Notice.show(this, msg, true);
                 refreshValues();
             });
         }
@@ -1142,7 +1142,7 @@ public class SettingsActivity extends AppActivity {
         Intro.choose(this, all, newest);
         String first = Intro.pending(this);
         if (first == null) {
-            android.widget.Toast.makeText(this, t("There is nothing new to show on this device right now."), android.widget.Toast.LENGTH_SHORT).show();
+            Notice.show(this, t("There is nothing new to show on this device right now."), false);
             return;
         }
         startActivity(new Intent(this, IntroActivity.class).putExtra(IntroActivity.EXTRA_ID, first));
