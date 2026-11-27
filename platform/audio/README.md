@@ -60,7 +60,7 @@ It boots, and the logo, UI sounds, sequences and voice clips play; see Status.
 | `SMS_AUDIO_FX=0` | bypass the FX (echo) lines |
 | `SMS_AUDIO_SWAP=0` | keep DMA pair order (the default swaps the (right, left) DMA pairs for SDL) |
 | `SMS_AUDIO_MASTER_SHIFT=n` | fixed point of the DSP master level (default 15, measured) |
-| `SMS_AUDIO_SLOT_SHIFT=n` | fixed point of `mixChannels` volumes (default 14, measured) |
+| `SMS_AUDIO_SLOT_SHIFT=n` | fixed point of `mixChannels` volumes (default 13, measured) |
 | `SMS_AUDIO_ARAM_DUMP=file[,n]` | write the ARAM image after `n` subframes (default 16000) |
 
 ## Status
@@ -68,7 +68,8 @@ It boots, and the logo, UI sounds, sequences and voice clips play; see Status.
 Compared against retail running under Dolphin with DSP LLE (the game's own microcode), boot → title → file select; the numbers are in PROTOCOL.md.
 
 - The boot jingle matches retail sample for sample (correlation 1.000, gain 0.99–1.00).
-  This fixed the master at Q15 (earlier Q14 was 2× too loud); `mixChannels` volumes are Q14 (auto mixer Q15).
+  This fixed the master at Q15 (earlier Q14 was 2× too loud); the auto mixer is Q15.
+- `mixChannels` volumes, which carry the music, are Q13: the file-select music then matches retail's level. They were Q14 before, which played the music 6 dB under the sound effects (from chasem-dev/sms-pc-port d25b3cb).
 - Voices, waves and volumes match retail's voice blocks (the same ARAM addresses, the same slot volumes).
   File-select music plays with retail's voice count (11–13 vs 10.9) and a continuous floor, after two timing fixes: AI blocks wait for the DSP frame, and `audio-03` stops the host-time "DSP overload" voice stealing that cut notes to about a third.
 - Bus 1 is left, bus 2 right, as retail.
