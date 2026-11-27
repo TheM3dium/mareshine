@@ -192,25 +192,6 @@ public class WinterLogoView extends ImageView {
     }
 
     /**
-     * How much is going on in the music now (0..1: all bands' levels, averaged),
-     * or -1 while it does not play. For other things that move with it.
-     */
-    static float musicEnergy(android.content.res.Resources res) {
-        int pos = Winter.musicPosition();
-        if (pos < 0) return -1;
-        try {
-            loadTracks(res);
-        } catch (java.io.IOException e) {
-            return -1;
-        }
-        byte[] track = sTracks[Winter.musicTrack() % sTracks.length];
-        if (track == null) return -1;
-        float sum = 0;
-        for (int b = 0; b < BANDS; b++) sum += level(track, pos, b);
-        return sum / BANDS;
-    }
-
-    /**
      * The music's five bands now (bass .. treble, 0..1) into {@code out};
      * false while it does not play.
      */

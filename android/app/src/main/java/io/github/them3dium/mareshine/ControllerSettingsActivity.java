@@ -17,7 +17,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -86,16 +85,10 @@ public class ControllerSettingsActivity extends AppActivity implements InputMana
         + "DPAD_UP=b11 DPAD_DOWN=b12 DPAD_LEFT=b13 DPAD_RIGHT=b14 STICK=a0 CSTICK=a2 "
         + "HOTKEY=b4 SAVE_STATE=b10 LOAD_STATE=b9 MENU=b4";
 
-    private static final String[] TOUCH_OPTIONS = {
-        "Auto (hide while a controller is connected)", "Always show", "Always hide"
-    };
-    private static final String[] TOUCH_VALUES = {"auto", "on", "off"};
-
     private final Map<String, String> mSettings = new LinkedHashMap<>();
     private final Map<String, String> mMap = new LinkedHashMap<>();
     private final Map<String, View> mRows = new LinkedHashMap<>();
     private final Map<String, TextView> mValues = new LinkedHashMap<>();
-    private final List<String> mDeviceNames = new ArrayList<>();
 
     private FrameLayout overlay;
     private TextView overlayText;
@@ -416,12 +409,6 @@ public class ControllerSettingsActivity extends AppActivity implements InputMana
         }
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
         return b;
-    }
-
-    private void styleSpinner(Spinner sp) {
-        sp.setBackgroundResource(R.drawable.dl_row);
-        sp.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xF20D2540));
-        sp.setPadding(dp(8), dp(4), dp(8), dp(4));
     }
 
     private void buildUi() {

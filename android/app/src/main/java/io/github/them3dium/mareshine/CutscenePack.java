@@ -81,9 +81,6 @@ final class CutscenePack {
         }
     }
 
-    static long totalTarget(List<Movie> ms) { long n = 0; for (Movie m : ms) n += m.targetBytes; return n; }
-    static long totalPatch(List<Movie> ms) { long n = 0; for (Movie m : ms) n += m.patchBytes; return n; }
-
     // a movie is in place when it has the catalog's size and was checked once
     // (cutscenes/.checked/<movie> holds its SHA-256)
     static boolean installed(Context c, Movie m) {

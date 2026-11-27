@@ -123,7 +123,6 @@ final class Sync {
     }
 
     static long lastSync(Context c) { return prefs(c).getLong("last", 0); }
-    static String lastResult(Context c) { return prefs(c).getString("result", ""); }
 
     // --- where the sync file is ---------------------------------------------------
 
@@ -217,7 +216,7 @@ final class Sync {
                 msg = t("Sync failed: %s", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 changed = true;
             }
-            prefs(app).edit().putLong("last", System.currentTimeMillis()).putString("result", msg).apply();
+            prefs(app).edit().putLong("last", System.currentTimeMillis()).apply();
             final String m = msg;
             final boolean ch = changed;
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
