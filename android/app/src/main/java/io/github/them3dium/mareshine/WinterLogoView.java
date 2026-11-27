@@ -107,18 +107,42 @@ public class WinterLogoView extends ImageView {
     /** Shows the winter logo, with its lights on or off (or the normal logo). */
     void setWinter(boolean on, boolean lights) {
         setImageResource(on ? R.drawable.mareshine_logo_winter : R.drawable.mareshine_logo);
-        mLights = on && lights && load();
+        mWantLights = on && lights;
+        mLights = false;
+        mLast = 0;
+        invalidate();
+        if (!mWantLights) return;
+        if (sLoaded) {
+            lightsReady();
+            return;
+        }
+        // The lights' pictures and tracks are read off the main thread: the logo
+        // shows at once (the main menu's start), its lights a moment later.
+        final android.content.res.Resources res = getResources();
+        new Thread(() -> {
+            final boolean ok = load(res);
+            post(() -> { if (ok && mWantLights) lightsReady(); });
+        }, "WinterLights").start();
+    }
+
+    private boolean mWantLights;
+    private static volatile boolean sLoaded;
+
+    private void lightsReady() {
+        mGlowSrc.set(0, 0, sGlow.getWidth(), sGlow.getHeight());
+        mLights = true;
         mLast = 0;
         invalidate();
     }
 
-    private boolean load() {
+    private static synchronized boolean load(android.content.res.Resources res) {
+        if (sLoaded) return true;
         try {
-            if (sLit == null) sLit = BitmapFactory.decodeResource(getResources(), R.drawable.winter_logo_lights);
-            if (sGlow == null) sGlow = BitmapFactory.decodeResource(getResources(), R.drawable.winter_glow);
-            loadTracks(getResources());
-            mGlowSrc.set(0, 0, sGlow.getWidth(), sGlow.getHeight());
-            return sLit != null;
+            if (sLit == null) sLit = BitmapFactory.decodeResource(res, R.drawable.winter_logo_lights);
+            if (sGlow == null) sGlow = BitmapFactory.decodeResource(res, R.drawable.winter_glow);
+            loadTracks(res);
+            sLoaded = sLit != null && sGlow != null;
+            return sLoaded;
         } catch (Exception e) {
             return false;
         }
@@ -179,7 +203,7 @@ public class WinterLogoView extends ImageView {
         else mLast = 0;
     }
 
-    private static void loadTracks(android.content.res.Resources res) throws java.io.IOException {
+    private static synchronized void loadTracks(android.content.res.Resources res) throws java.io.IOException {
         for (int t = 0; t < sTracks.length; t++) {
             if (sTracks[t] != null) continue;
             try (InputStream in = res.openRawResource(LIGHT_TRACKS[t])) {

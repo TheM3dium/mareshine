@@ -62,14 +62,47 @@ final class SnowView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    /** Flakes may settle on the top edges of the picture `view` shows (scaled to its width); null: none. */
-    void setLanding(View view, Bitmap picture) {
+    /** Flakes may settle on the top edges of the picture (a drawable) that `view` shows, scaled to its width. */
+    void setLanding(View view, int picture) {
         if (view == mLand) return;
         mLand = view;
         mSettled = 0;
-        mTop = picture == null ? null : topEdges(picture);
-        mPicW = picture == null ? 0 : picture.getWidth();
+        mTop = null;
+        if (sEdgesOf == picture && sEdges != null) {
+            mTop = sEdges;
+            mPicW = sEdges.length;
+            return;
+        }
+        // The picture's top edges are worked out off the main thread (it is
+        // read once more for that, and let go again); flakes land once they
+        // are known, kept for the next screen.
+        final android.content.res.Resources res = getResources();
+        new Thread(() -> {
+            int[] top = null;
+            try {
+                Bitmap b = android.graphics.BitmapFactory.decodeResource(res, picture);
+                if (b != null) {
+                    top = topEdges(b);
+                    b.recycle();
+                }
+            } catch (RuntimeException | OutOfMemoryError e) {
+                // no landing then: the snow just falls
+            }
+            final int[] edges = top;
+            post(() -> {
+                if (edges == null) return;
+                sEdges = edges;
+                sEdgesOf = picture;
+                if (mLand == view) {
+                    mTop = edges;
+                    mPicW = edges.length;
+                }
+            });
+        }, "SnowLanding").start();
     }
+
+    private static int[] sEdges;  // the last picture's edges, one entry per column
+    private static int sEdgesOf;
 
     private static int[] topEdges(Bitmap b) {
         int w = b.getWidth(), h = b.getHeight();

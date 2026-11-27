@@ -695,11 +695,7 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
         findViewById(R.id.winterSwitches).setVisibility(on ? View.VISIBLE : View.GONE);
         if (!on) { autoFoldLater(false); return; }
         // some flakes stay on the winter logo's snow for a while
-        if (snow() != null) {
-            if (sWinterLogo == null)
-                sWinterLogo = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.mareshine_logo_winter);
-            snow().setLanding(findViewById(R.id.ivLogo), sWinterLogo);
-        }
+        if (snow() != null) snow().setLanding(findViewById(R.id.ivLogo), R.drawable.mareshine_logo_winter);
         android.widget.ImageView music = findViewById(R.id.winterMusic), snow = findViewById(R.id.winterSnow);
         int level = Winter.musicLevel(s);
         boolean snowOn = Winter.snow(s);
@@ -805,7 +801,6 @@ public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
         if (mAutoFoldArmed) autoFoldLater(true);
     }
 
-    private static android.graphics.Bitmap sWinterLogo;
 
     private void switchWinter(String key, boolean on) {
         Winter.set(this, key, on);
