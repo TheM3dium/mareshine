@@ -192,7 +192,7 @@ public class ModInstallActivity extends AppActivity {
         File stage = new File(mods, "." + r.id + ".tmp");
         try {
             // the player's disc: the one the patch is made for
-            File iso = LauncherActivity.findIsoFile(this);
+            File iso = DiscFinder.find(this);
             if (iso == null) {
                 done(false, t("No disc image found. Pick your Super Mario Sunshine disc image in the launcher first."));
                 return;

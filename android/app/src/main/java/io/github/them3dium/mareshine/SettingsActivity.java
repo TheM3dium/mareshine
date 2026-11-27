@@ -1114,7 +1114,7 @@ public class SettingsActivity extends AppActivity {
             t("The Super Mario Sunshine disc image the game starts from (USA, GMSE01, revision 0). "
                 + "A picked file is checked first and copied into iso/ in your data folder.") + (mInGame ? inGameNote : ""),
             () -> {
-                File iso = LauncherActivity.findIsoFile(ctx());
+                File iso = DiscFinder.find(ctx());
                 return iso != null ? iso.getName() : "None";
             },
             () -> finishWith(ACTION_PICK_ISO));
@@ -1124,7 +1124,7 @@ public class SettingsActivity extends AppActivity {
             t("Checks that the disc image is a good, complete copy of the game. Takes a moment; the result is "
                 + "remembered.") + (mInGame ? inGameNote : ""),
             () -> {
-                File iso = LauncherActivity.findIsoFile(ctx());
+                File iso = DiscFinder.find(ctx());
                 if (iso == null) return "—";
                 String sha = DiscCheck.cachedSha1(ctx(), iso);
                 return sha == null ? "Not checked" : sha.equals(DiscCheck.REDUMP_SHA1) ? "✓ Verified" : "⚠ Differs";

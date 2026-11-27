@@ -47,7 +47,7 @@ final class DeviceInfo {
         if (p.getBoolean(ASKED, false) && p.getInt(CONSENT, 1) < CONSENT_NOW && !on(a))
             p.edit().putInt(CONSENT, CONSENT_NOW).apply();
         if (!p.getBoolean(ASKED, false) || p.getInt(CONSENT, 1) < CONSENT_NOW) {
-            if (LauncherActivity.findIsoFile(a) == null) return false;
+            if (DiscFinder.find(a) == null) return false;
             ask(a);
             return true;
         }

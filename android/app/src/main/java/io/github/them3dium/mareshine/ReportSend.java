@@ -178,7 +178,7 @@ final class ReportSend {
     // known one, and sending reads it if need be.
     private static String disc(Context c, boolean read) {
         Mods.Mod game = Mods.activeGame(c);
-        File f = game != null ? game.image() : LauncherActivity.findIsoFile(c);
+        File f = game != null ? game.image() : DiscFinder.find(c);
         if (f == null || !f.isFile()) return "";
         if (game == null) {
             String sha1 = DiscCheck.cachedSha1(c, f);

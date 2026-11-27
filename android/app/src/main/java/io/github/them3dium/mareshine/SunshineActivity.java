@@ -11,8 +11,6 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -33,6 +31,9 @@ import static io.github.them3dium.mareshine.L.t;
 // shader popup, achievement banners, save state and skip notices, rumble and
 // haptics, the menu hint and the ways into the quick menu (GameMenuActivity).
 public class SunshineActivity extends SDLActivity {
+    /** The start intent's extra with the path of the disc image the main menu found. */
+    static final String EXTRA_DISC = "disc";
+
     // The game runs in a process of its own (":game"), which Android often keeps
     // after the game ends, and with it the environment of the last start: the
     // settings.txt values the game read (platform/port_runtime.cpp
@@ -51,15 +52,15 @@ public class SunshineActivity extends SDLActivity {
     }
 
     // The disc image to play: a mod's own image when one is switched on (Mods,
-    // such as Super Mario Eclipse), else the launcher's choice (sms_disc), else
+    // such as Super Mario Eclipse), else the launcher's choice (EXTRA_DISC), else
     // the one the launcher would find in the data folder or Downloads.
     private String discPath() {
         Mods.Mod mod = Mods.activeGame(this);
         if (mod != null && mod.image() != null) return mod.image().getAbsolutePath();
         Intent start = getIntent();
-        String picked = start != null ? start.getStringExtra("sms_disc") : null;
+        String picked = start != null ? start.getStringExtra(EXTRA_DISC) : null;
         if (picked != null && !picked.trim().isEmpty()) return picked.trim();
-        File found = LauncherActivity.findIsoFile(this);
+        File found = DiscFinder.find(this);
         return found != null ? found.getAbsolutePath() : null;
     }
 
@@ -159,16 +160,13 @@ public class SunshineActivity extends SDLActivity {
             }
         }
 
-        // Lock to landscape (adapts to both landscape angles)
-        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-
-        // Keep screen on while playing
+        // no screen timeout during a game: with a controller the screen is never touched
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         if (!mBrokenLibraries && !"0".equals(Settings.read(this).getOrDefault(SHADER_POPUP_SETTING, "1")))
             addShaderPopup();
 
-        hideSystemUI();
+        coverDisplay();
     }
 
     // --- the background shader compile (ShaderService) goes on during the
@@ -662,7 +660,7 @@ public class SunshineActivity extends SDLActivity {
     protected void onResume() {
         super.onResume();
         GameMenuActivity.pushLiveSettings(this);  // touch and controller settings changed in the main menu
-        hideSystemUI();
+        coverDisplay();
         showMenuHint();
     }
 
@@ -673,41 +671,23 @@ public class SunshineActivity extends SDLActivity {
         startActivity(new Intent(this, GameMenuActivity.class));
     }
 
-    // SDL asks for an orientation from the window's size: the game is always landscape.
+    // SDL would pick an orientation from the window's size here. The game is
+    // landscape either way round, as the manifest says, so SDL's wish is dropped.
     @Override
     public void setOrientationBis(int w, int h, boolean resizable, String hint) {
-        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemUI();
+        if (hasFocus) coverDisplay();
     }
 
-    // As AppActivity.hideSystemBars: the whole screen, cutout included, with
-    // the bars hidden (a swipe shows them for a moment), so the game's
-    // surface never shrinks under the status bar.
-    private void hideSystemUI() {
-        android.view.Window w = getWindow();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            WindowManager.LayoutParams lp = w.getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            w.setAttributes(lp);
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            w.setDecorFitsSystemWindows(false);
-            WindowInsetsController bars = w.getInsetsController();
-            if (bars == null) return;
-            bars.hide(WindowInsets.Type.systemBars());
-            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            return;
-        }
-        int flags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
-            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-        w.getDecorView().setSystemUiVisibility(flags);
-        if (getActionBar() != null) getActionBar().hide();
+    // The game's surface covers the whole display and never shrinks under a
+    // system bar (AppActivity.coverDisplay).
+    private void coverDisplay() {
+        AppActivity.coverDisplay(getWindow());
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && getActionBar() != null) getActionBar().hide();
     }
 
     // SDL, then the loader, which places the game (libsms.so) where its 32-bit

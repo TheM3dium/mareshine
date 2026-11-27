@@ -163,7 +163,7 @@
         android:orientation="vertical">
 
             <Button
-                android:id="@+id/btnPlay"
+                android:id="@+id/btnGame"
                 style="@style/DlMenuItem"
                 android:text="PLAY" />
 
@@ -196,7 +196,7 @@
         android:orientation="vertical">
 
         <TextView
-            android:id="@+id/tvStatus"
+            android:id="@+id/discState"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-condensed"
@@ -206,7 +206,7 @@
             android:textSize="16sp" />
 
         <TextView
-            android:id="@+id/tvDiscInfo"
+            android:id="@+id/discEdition"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
@@ -257,7 +257,7 @@
 
     <!-- messages: ISO details, warnings, copy / hash progress -->
     <LinearLayout
-        android:id="@+id/panelInfo"
+        android:id="@+id/messagePanel"
         android:layout_width="520dp"
         android:layout_height="wrap_content"
         android:background="@drawable/dl_panel"
@@ -265,7 +265,7 @@
         android:padding="14dp">
 
         <TextView
-            android:id="@+id/tvPath"
+            android:id="@+id/discDetails"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-condensed"
@@ -282,7 +282,7 @@
             android:textSize="12sp" />
 
         <TextView
-            android:id="@+id/tvProgress"
+            android:id="@+id/waitText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -292,7 +292,7 @@
             android:visibility="gone" />
 
         <ProgressBar
-            android:id="@+id/progressBar"
+            android:id="@+id/waitBar"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

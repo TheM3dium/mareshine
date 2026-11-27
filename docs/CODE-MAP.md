@@ -7,7 +7,8 @@ Where things live, for finding the code behind a report quickly. Every file star
 | What goes wrong | Look first in |
 | --- | --- |
 | The launcher finds no disc, or the wrong one | `android/.../DiscFinder.java` (the search order), `DiscCheck.java` (header and hash) |
-| Picking a disc image fails or the copy breaks off | `LauncherActivity.java` (`checkThenCopyIso`, `copyIsoFromUri`), `UriCopy.java` |
+| Picking a disc image fails or the copy breaks off | `LauncherDisc.java` (`examine`, `copy`), `UriCopy.java` |
+| PLAY does nothing, or the hash or file check before the game goes wrong | `LauncherDisc.java` (`play`, `hashDisc`, `differs`), then `LauncherActivity.java` (`discAccepted`, `startSunshineNow`) |
 | A setting does not stick, or comes back after a restart | `Settings.java` (settings.txt), `platform/port_runtime.cpp` (`kSettings`: which names the game reads), `SunshineActivity.clearOldSettings` (the game process keeps its environment) |
 | The game does not start, or closes at once | `SunshineActivity.java` (arguments, libraries), `android/bootstrap.cpp` (the loader), `platform/port_runtime.cpp` (boot), logs in `<data folder>/logs` (`CrashLog.java`, `StartLog.java`) |
 | "Mareshine isn't responding" (a freeze) | `AnrLog.java`, `HangWatch.java`, `StartLog.java` |
@@ -38,7 +39,7 @@ Where things live, for finding the code behind a report quickly. Every file star
 
 Two processes: the launcher and its screens, and the game (`:game`, `SunshineActivity` on top of SDL). Classes that only work in the game's process say so in their comment (`SaveStates`, `Warp`).
 
-- **Start and the main menu:** `SunshineApp` (each process's start), `LauncherActivity` (the main menu), `DiscFinder`, `DiscCheck`, `UriCopy`, `DataDir` (the data folder), `Pickers`, `Intro`/`IntroActivity`/`Tour` (what's new).
+- **Start and the main menu:** `SunshineApp` (each process's start), `LauncherActivity` (the main menu), `LauncherDisc` (the disc on it: its state, picking and copying one, the checks before PLAY), `DiscFinder`, `DiscCheck`, `UriCopy`, `DataDir` (the data folder), `Pickers`, `Intro`/`IntroActivity`/`Tour` (what's new).
 - **The game:** `SunshineActivity`, `GameMenuActivity` (the quick menu over the game), `SaveStates`, `SaveStatesActivity`, `GameAudio`, `Warp`.
 - **Settings:** `Settings` (settings.txt), `SettingsActivity` (the settings screen), `ControllerSettingsActivity`, `ControllerStickCapture`, `StickCalibrationActivity`, `StickBehavior`, `GyroCalibrateActivity`, `TouchLayoutActivity`, `TouchDraw`, `GcShapes`, `MenuKeys`.
 - **Content:** `TexturePackActivity`, `CutsceneActivity`, `CutscenePack`, `CutsceneConvert`, `LanguagePackActivity`, `LanguagePackBuilder`.

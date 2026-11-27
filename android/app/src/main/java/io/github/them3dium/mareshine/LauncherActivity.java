@@ -17,44 +17,36 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.Locale;
-import java.util.concurrent.Executors;
 
 import static io.github.them3dium.mareshine.L.t;
 
-// The main menu: the logo, the disc's state, PLAY (or RESTART while the game
-// runs), SETTINGS and QUIT. It finds the disc (DiscFinder), copies one the
-// player picks into the data folder (UriCopy), checks it before it plays
-// (DiscCheck: the header, once the hash, and for a hash that differs each
-// game file), and starts the game (SunshineActivity) once whatever comes
-// first is done: a mod's conversion or language, the data folder's access.
+// The main menu: the logo, the disc's state, PLAY (or RESUME and RESTART while
+// the game runs in the background), SETTINGS and QUIT. The disc itself is
+// LauncherDisc's: finding it, taking in one the player picks, and checking it
+// before it plays. Once the disc is accepted the menu starts the game
+// (SunshineActivity) after whatever comes first: the data folder's access, a
+// sync, a mod's conversion, plugin or language.
 // It also shows what waits after a start: intros, a crash or freeze from the
 // last session, updates of the app and of mods, and syncing after a game.
-public class LauncherActivity extends AppActivity {
+public class LauncherActivity extends AppActivity implements LauncherDisc.Host {
     // Set by the in-game menu's "Restart game": start the game again at once.
     public static final String EXTRA_AUTOSTART = "autostart";
 
-    private static final int REQUEST_PICK_ISO = 1001;
     private static final int REQUEST_PICK_DATA_DIR = 1002;
     private static final int REQUEST_ALL_FILES = 1003;
     private static final int REQUEST_SETTINGS = 1004;
     // Set by the in-game menu's "Quit": show this menu, do not start the game again.
     public static final String EXTRA_FROM_GAME = "from_game";
 
-    private TextView tvStatus;
-    private TextView tvPath;
-    private TextView tvProgress;
-    private ProgressBar progressBar;
-    private Button btnPlay, btnRestart;
+    private LauncherDisc mDisc;
+    private Button btnGame, btnRestart;  // btnGame: PLAY, or RESUME while the game runs
     private Button btnSettings;
-    private TextView tvDiscInfo;
     private View panelInfo;
     private TextView tvDataDir;
 
-    private File mFoundIsoFile = null;
     private static boolean sStartMarked;
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,11 +58,8 @@ public class LauncherActivity extends AppActivity {
         setContentView(R.layout.activity_launcher);
         L.translate(findViewById(android.R.id.content));
 
-        tvStatus = findViewById(R.id.tvStatus);
-        tvPath = findViewById(R.id.tvPath);
-        tvProgress = findViewById(R.id.tvProgress);
-        progressBar = findViewById(R.id.progressBar);
-        btnPlay = findViewById(R.id.btnPlay);
+        mDisc = new LauncherDisc(this, this);
+        btnGame = findViewById(R.id.btnGame);
         btnRestart = findViewById(R.id.btnRestart);
         btnRestart.setOnClickListener(v -> new DlDialog(this)
             .setTitle(t("Restart the game?"))
@@ -80,13 +69,12 @@ public class LauncherActivity extends AppActivity {
             .show());
         btnSettings = findViewById(R.id.btnSettings);
         tvDataDir = findViewById(R.id.tvDataDir);
-        tvDiscInfo = findViewById(R.id.tvDiscInfo);
-        panelInfo = findViewById(R.id.panelInfo);
+        panelInfo = findViewById(R.id.messagePanel);
         if (AppActivity.isTouch(this)) {
             // held close: the message panel's text a little larger, the panel wider
-            tvPath.setTextSize(16);
+            ((TextView) findViewById(R.id.discDetails)).setTextSize(16);
             tvDataDir.setTextSize(14);
-            tvProgress.setTextSize(16);
+            ((TextView) findViewById(R.id.waitText)).setTextSize(16);
             panelInfo.getLayoutParams().width = Math.round(580 * getResources().getDisplayMetrics().density);
         }
         // The logo sits in the middle on the left; while the message panel shows
@@ -103,12 +91,12 @@ public class LauncherActivity extends AppActivity {
             + "\n" + getString(R.string.build_stamp));
         findViewById(R.id.btnQuit).setOnClickListener(v -> quit());
 
-        btnPlay.setOnClickListener(v -> launchGame());
+        btnGame.setOnClickListener(v -> play());
 
         btnSettings.setOnClickListener(v ->
             startActivityForResult(new Intent(this, SettingsActivity.class), REQUEST_SETTINGS));
 
-        checkIsoAndRefreshUi();
+        lookAtDisc();
         // something new to show (Intro), once the settings are up to date:
         // Settings.upgrade tells an update from a new install
         // A data folder of its own the app cannot reach (after a reinstall,
@@ -135,10 +123,10 @@ public class LauncherActivity extends AppActivity {
         // when a working disc is set, except when coming back from it.
         boolean fromGame = getIntent() != null && getIntent().getBooleanExtra(EXTRA_FROM_GAME, false);
         if (fromGame) syncAfterGame();
-        if (savedInstanceState == null && !fromGame && mFoundIsoFile != null
+        if (savedInstanceState == null && !fromGame
                 && getSharedPreferences("sunshine", MODE_PRIVATE).getBoolean(SettingsActivity.PREF_AUTOSTART, false)
-                && DiscCheck.checkHeader(mFoundIsoFile).ok && !restarting && intro == null && !askWinter && !isDataDirProblem()) {
-            tvStatus.post(this::launchGame);
+                && mDisc.usable() && !restarting && intro == null && !askWinter && !isDataDirProblem()) {
+            later(this::play, 0);
         }
     }
 
@@ -155,15 +143,17 @@ public class LauncherActivity extends AppActivity {
         intent.removeExtra(EXTRA_AUTOSTART);
         CrashLog.takeLastSessionProblem(this); // a restart is not a crash
         // the old game process needs a moment to go away
-        tvStatus.postDelayed(() -> {
-            checkIsoAndRefreshUi();
-            launchGame();
+        later(() -> {
+            lookAtDisc();
+            play();
         }, 600);
     }
 
-    private void setInfoPanel(boolean show) {
-        panelInfo.setVisibility(show || tvProgress.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+    // on the main thread, once the menu is on screen
+    private void later(Runnable r, long afterMs) {
+        getWindow().getDecorView().postDelayed(r, afterMs);
     }
+
 
     private boolean isDataDirProblem() {
         if (!DataDir.isCustom(this)) return false;
@@ -213,7 +203,7 @@ public class LauncherActivity extends AppActivity {
     private void dataDirFixed() {
         DataDir.ensureLayout(this);
         refreshDataDirUi();
-        checkIsoAndRefreshUi();
+        lookAtDisc();
         showPendingIntro();
     }
 
@@ -298,7 +288,7 @@ public class LauncherActivity extends AppActivity {
         Updates.autoCheck(this, this::showUpdateBadge);
         modUpdates();
         if (firstStart) StartLog.mark(this, "launcher: services and update check started");
-        checkIsoAndRefreshUi();
+        lookAtDisc();
         gameButtons();
         showWinter();
         WinterFrame.fetchIfNeeded(this);  // after a start offline: try again
@@ -307,7 +297,7 @@ public class LauncherActivity extends AppActivity {
             StartLog.mark(this, "launcher: disc looked at");
             getWindow().getDecorView().post(() -> StartLog.mark(this, "launcher shown"));
         }
-        View first = btnPlay.getVisibility() == View.VISIBLE && btnPlay.isEnabled() ? btnPlay : btnSettings;
+        View first = btnGame.getVisibility() == View.VISIBLE && btnGame.isEnabled() ? btnGame : btnSettings;
         if (getCurrentFocus() == null || getCurrentFocus().getVisibility() != View.VISIBLE) first.requestFocus();
         String problem = CrashLog.isEnabled(this) ? CrashLog.takeLastSessionProblem(this) : null;
         if (problem != null) {
@@ -329,11 +319,6 @@ public class LauncherActivity extends AppActivity {
             });
         }
     }
-
-    // Where the disc is looked for: DiscFinder.
-    static boolean isEuropeanDisc(File f) { return DiscFinder.isEuropean(f); }
-
-    static File findIsoFile(android.content.Context ctx) { return DiscFinder.find(ctx); }
 
     private void refreshDataDirUi() {
         File dir = DataDir.get(this);
@@ -391,7 +376,7 @@ public class LauncherActivity extends AppActivity {
                 DataDir.ensureLayout(this);
                 DataDir.migrate(old, DataDir.get(this));
                 refreshDataDirUi();
-                checkIsoAndRefreshUi();
+                lookAtDisc();
             })
             .setNegativeButton(t("Cancel"), null)
             .show();
@@ -428,68 +413,30 @@ public class LauncherActivity extends AppActivity {
                 }
                 Toast.makeText(this, t("Data folder:\n%s", dir.getAbsolutePath()), Toast.LENGTH_LONG).show();
                 refreshDataDirUi();
-                checkIsoAndRefreshUi();
+                lookAtDisc();
             });
         }, "DataDir").start();
     }
 
-    private void checkIsoAndRefreshUi() {
+    // the data folder's line and the disc's state, both as they are now
+    private void lookAtDisc() {
         refreshDataDirUi();
-        if (mCopying) return; // the copy shows its own progress; GMSE01.iso is about to change
-        mFoundIsoFile = findIsoFile(this);
-        if (mFoundIsoFile != null) {
-            DiscCheck.Result check = DiscCheck.checkHeader(mFoundIsoFile);
-            String sha1 = DiscCheck.cachedSha1(this, mFoundIsoFile);
-            String hashLine;
-            boolean quiet = false; // nothing to tell: keep the message panel out of the picture
-            if (!check.ok) {
-                tvStatus.setText(t("✕  Disc will not work."));
-                tvStatus.setTextColor(0xFFF08A7A);
-                hashLine = "";
-            } else if (sha1 == null) {
-                tvStatus.setText(t("✓  Disc ready."));
-                tvStatus.setTextColor(0xFFBFD98A);
-                hashLine = "\n" + (check.plainIso ? t("Hash: not checked yet (checked once when you press PLAY)")
-                                                   : t("Hash: cannot be compared for this format (only plain 1:1 ISO dumps)"));
-                quiet = !check.plainIso;
-            } else if (sha1.equals(DiscCheck.REDUMP_SHA1)) {
-                tvStatus.setText(t("✓  Disc ready (verified)."));
-                tvStatus.setTextColor(0xFFBFD98A);
-                hashLine = "\n" + t("Hash: ✓ matches the Redump dump (SHA-1 %s…)", sha1.substring(0, 12));
-                quiet = true;
-            } else {
-                tvStatus.setText(t("⚠  Disc hash does not match."));
-                tvStatus.setTextColor(0xFFFFC531);
-                hashLine = "\n" + t("Hash: ⚠ %s… differs from the Redump dump (modified or bad dump)", sha1.substring(0, 12));
-            }
-            tvDiscInfo.setText(check.ok ? "GameCube • USA (GMSE01)" : "");
-            setInfoPanel(!quiet || isDataDirProblem());
-            double sizeGb = mFoundIsoFile.length() / (1024.0 * 1024.0 * 1024.0);
-            tvPath.setText(t("File: %s (%.2f GB)\nPath: %s\n%s%s",
-                mFoundIsoFile.getName(), sizeGb, mFoundIsoFile.getAbsolutePath(), check.summary, hashLine));
-            btnPlay.setVisibility(View.VISIBLE);
-            btnPlay.setEnabled(check.ok);
-        } else {
-            tvStatus.setText(t("⚠  No disc."));
-            tvStatus.setTextColor(0xFFFFC531);
-            tvDiscInfo.setText(t("Super Mario Sunshine • USA (GMSE01)"));
-            tvPath.setText(t("No disc image of Super Mario Sunshine (USA, GMSE01) was found.\n\nOpen SETTINGS → GAME → Disc image to pick it on this device; it is copied into iso/ in your data folder."));
-            setInfoPanel(true);
-            btnPlay.setVisibility(View.GONE);
-        }
+        mDisc.look();
     }
 
-    private void openFilePicker() {
-        Pickers.openFile(this, REQUEST_PICK_ISO);
-    }
+    @Override public boolean dataFolderProblem() { return isDataDirProblem(); }
+
+    // SETTINGS waits while a disc is copied or checked (LauncherDisc)
+    @Override public void discBusy(boolean busy) { btnSettings.setEnabled(!busy); }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (mDisc.onActivityResult(requestCode, resultCode, data)) return;
         if (requestCode == REQUEST_SETTINGS) {
             String action = data != null ? data.getStringExtra(SettingsActivity.EXTRA_ACTION) : null;
-            if (SettingsActivity.ACTION_PICK_ISO.equals(action)) openFilePicker();
-            else if (SettingsActivity.ACTION_VERIFY_ISO.equals(action)) verifyIso(false);
+            if (SettingsActivity.ACTION_PICK_ISO.equals(action)) mDisc.pick();
+            else if (SettingsActivity.ACTION_VERIFY_ISO.equals(action)) mDisc.hashDisc(false);
             else if (SettingsActivity.ACTION_DATA_DIR.equals(action)) showDataDirDialog();
             return;
         }
@@ -501,7 +448,7 @@ public class LauncherActivity extends AppActivity {
         }
         if (requestCode == REQUEST_ALL_FILES && mAllFilesForPlayOnly) {
             mAllFilesForPlayOnly = false;
-            checkIsoAndRefreshUi();
+            lookAtDisc();
             return;
         }
         if (requestCode == REQUEST_ALL_FILES) {
@@ -516,334 +463,19 @@ public class LauncherActivity extends AppActivity {
             applyDataDir(data.getData());
             return;
         }
-        if (requestCode == REQUEST_PICK_ISO && resultCode == RESULT_OK && data != null) {
-            Uri uri = data.getData();
-            if (uri != null) {
-                checkThenCopyIso(uri);
-            }
-        }
     }
 
-    private boolean mCopying;
-
-    // iso/ in the data folder: the first place DiscFinder looks, so the copy
-    // is the disc that is played even when another image already lies there.
-    private File isoDestDir() {
-        return DataDir.romDir(this);
-    }
-
-    // After a successful copy: the disc found before, when it lies in the data
-    // folder (iso/ or the folder itself) and is not the copy, is the one the
-    // player replaced. A European disc stays (it may be there for language
-    // packs), and so does anything outside the data folder.
-    private static void removeReplacedDisc(File old, File copy, File dataDir) {
-        if (old == null || old.equals(copy) || !old.isFile()) return;
-        File parent = old.getParentFile();
-        if (parent == null) return;
-        boolean inDataFolder = parent.equals(copy.getParentFile()) || parent.equals(dataDir);
-        if (inDataFolder && !DiscFinder.isEuropean(old)) old.delete();
-    }
-
-    // Reads the start of the picked file first: an image the game cannot use
-    // (RVZ/WIA/GCZ, another game or region) is refused before anything is
-    // copied.
-    private void checkThenCopyIso(Uri uri) {
-        tvProgress.setVisibility(View.VISIBLE);
-        panelInfo.setVisibility(View.VISIBLE);
-        tvProgress.setText(t("Checking the selected file..."));
-        Executors.newSingleThreadExecutor().execute(() -> {
-            long size = UriCopy.size(getContentResolver(), uri);
-            DiscCheck.Result check;
-            try (InputStream in = getContentResolver().openInputStream(uri)) {
-                check = in == null ? null : DiscCheck.checkStream(in, size);
-            } catch (Exception e) {
-                check = null;
-            }
-            final DiscCheck.Result result = check;
-            final long fileSize = size;
-            File destDir = isoDestDir();
-            destDir.mkdirs();
-            // the old GMSE01.iso is replaced only after the copy, so both need room
-            final long free = destDir.getUsableSpace();
-            runOnUiThread(() -> {
-                tvProgress.setVisibility(View.GONE);
-                if (result == null) {
-                    Toast.makeText(this, t("Could not open the selected file."), Toast.LENGTH_LONG).show();
-                } else if (!result.ok) {
-                    new DlDialog(this)
-                        .setTitle(t("❌ This file will not work"))
-                        .setMessage(result.summary + "\n\n" + t("Nothing was copied."))
-                        .setPositiveButton(t("OK"), null)
-                        .show();
-                } else if (fileSize > 0 && free < fileSize + 64L * 1024 * 1024) {
-                    new DlDialog(this)
-                        .setTitle(t("❌ Not enough storage"))
-                        .setMessage(t("Copying the ISO needs %.2f GB, but only %.2f GB are free in\n%s\n\n"
-                            + "Free up space or choose a data folder on another drive. Nothing was copied.",
-                            fileSize / 1e9, free / 1e9, isoDestDir().getAbsolutePath()))
-                        .setPositiveButton(t("OK"), null)
-                        .show();
-                } else {
-                    copyIsoFromUri(uri);
-                }
-            });
-        });
-    }
-
-    // The picked image becomes iso/GMSE01.iso in the data folder and replaces
-    // the disc used so far; the launcher waits with everything else meanwhile.
-    private void copyIsoFromUri(Uri uri) {
-        mCopying = true;
-        final File before = mFoundIsoFile;
-        tvStatus.setText(t("⏳  Copying disc…"));
-        tvStatus.setTextColor(0xFFFFC531);
-        setInfoPanel(true);
-        tvPath.setText(t("The selected file passed the header check and is being copied."));
-        busyStart(t("Copying ISO... %.1f MB copied", 0.0), null);
-
-        Executors.newSingleThreadExecutor().execute(() -> {
-            final long total = UriCopy.size(getContentResolver(), uri);
-            final double mb = 1024.0 * 1024.0;
-            final long[] shown = {0};
-            String error = null;
-            try {
-                File dir = isoDestDir();
-                dir.mkdirs();
-                File dest = new File(dir, "GMSE01.iso");
-                UriCopy.copy(getContentResolver(), uri, dest, done -> {
-                    long now = System.currentTimeMillis();
-                    if (now - shown[0] < 100) return;
-                    shown[0] = now;
-                    runOnUiThread(() -> {
-                        if (total > 0) {
-                            int pct = (int) (done * 100 / total);
-                            busyProgress(pct, t("Copying ISO... %d%% (%.1f MB / %.1f MB)", pct, done / mb, total / mb));
-                        } else {
-                            busyProgress(-1, t("Copying ISO... %.1f MB copied", done / mb));
-                        }
-                    });
-                });
-                removeReplacedDisc(before, dest, DataDir.get(this));
-            } catch (Exception e) {
-                error = e.getMessage();
-            }
-            final String err = error;
-            runOnUiThread(() -> {
-                mCopying = false;
-                busyEnd();
-                if (err == null) Toast.makeText(this, t("ISO copied successfully."), Toast.LENGTH_SHORT).show();
-                checkIsoAndRefreshUi();
-                if (err != null) new DlDialog(this)
-                    .setTitle(t("Error copying the ISO"))
-                    .setMessage(t("An error occurred while copying the file: %s", err))
-                    .setPositiveButton(t("OK"), null)
-                    .show();
-            });
-        });
-    }
-
-    // The progress line under the message panel, for the copy and the checks:
-    // PLAY and SETTINGS wait meanwhile. A tap on the line calls onTap (cancel).
-    private void busyStart(String text, Runnable onTap) {
-        panelInfo.setVisibility(View.VISIBLE);
-        tvProgress.setVisibility(View.VISIBLE);
-        tvProgress.setText(text);
-        tvProgress.setOnClickListener(onTap == null ? null : v -> onTap.run());
-        progressBar.setVisibility(View.VISIBLE);
-        progressBar.setIndeterminate(false);
-        progressBar.setProgress(0);
-        btnPlay.setEnabled(false);
-        btnSettings.setEnabled(false);
-    }
-
-    // pct < 0: how far is not known
-    private void busyProgress(int pct, String text) {
-        progressBar.setIndeterminate(pct < 0);
-        if (pct >= 0) progressBar.setProgress(pct);
-        tvProgress.setText(text);
-    }
-
-    // PLAY comes back with checkIsoAndRefreshUi (only for a disc that works)
-    private void busyEnd() {
-        tvProgress.setVisibility(View.GONE);
-        tvProgress.setOnClickListener(null);
-        progressBar.setVisibility(View.GONE);
-        btnSettings.setEnabled(true);
-    }
-
-    // Before the game loads the ISO: the header must fit, and a plain ISO is
-    // hashed once (the result is remembered until the file changes).
-    private void launchGame() {
+    // PLAY: the disc's checks first (LauncherDisc.play), then discAccepted
+    private void play() {
         mModPluginTried = false;
-        if (mFoundIsoFile == null || !mFoundIsoFile.exists()) {
-            Toast.makeText(this, t("Please select a valid ISO first."), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        DiscCheck.Result check = DiscCheck.checkHeader(mFoundIsoFile);
-        if (!check.ok) {
-            new DlDialog(this)
-                .setTitle(t("❌ This ISO will not work"))
-                .setMessage(check.summary)
-                .setPositiveButton(t("OK"), null)
-                .show();
-            return;
-        }
-        String sha1 = DiscCheck.cachedSha1(this, mFoundIsoFile);
-        if (!check.plainIso || DiscCheck.REDUMP_SHA1.equals(sha1)) {
-            startGame();
-        } else if (sha1 != null) {
-            confirmMismatch(sha1);
-        } else {
-            verifyIso(true);
-        }
+        mDisc.play();
     }
 
-    // A hash that differs: first each game file is compared with the good
-    // dump. Broken files (a bad dump or a damaged copy) get a strong warning,
-    // since the game would most likely crash; files changed on purpose (a mod)
-    // get the mild one.
-    private void confirmMismatch(String sha1) {
-        String broken = mFoundIsoFile == null ? "" : DiscCheck.cachedBroken(this, mFoundIsoFile);
-        if (broken == null) {
-            checkFiles(sha1);
-            return;
-        }
-        if (!broken.isEmpty()) {
-            showDamaged(java.util.Arrays.asList(broken.split("\n")));
-            return;
-        }
-        new DlDialog(this)
-            .setTitle(t("⚠️ ISO hash does not match"))
-            .setMessage(t("The header says GMSE01 revision 0, but the file differs from the known good dump.\n\n"
-                + "Yours:    %s\nExpected: %s"
-                + "\n\nIt may be modified (a mod or patch) or a bad dump. The game may crash or misbehave.",
-                sha1, DiscCheck.REDUMP_SHA1))
-            .setPositiveButton(t("Play anyway"), (d, w) -> startGame())
-            .setNegativeButton(t("Cancel"), null)
-            .show();
-    }
-
-    // Broken files: a clear warning, the list one tap away, and the choice
-    // to play anyway stays with the player.
-    private void showDamaged(java.util.List<String> broken) {
-        new DlDialog(this)
-            .setTitle(t("❌ This ISO is damaged"))
-            .setMessage(t("Some of the game's files in this disc image are broken (%d). The game will most likely crash or not start.\n\n"
-                + "This happens when a disc was dumped badly, the file was damaged while copying, or an unknown or modified ISO file is used. "
-                + "Dump your disc again or copy the file again, then pick the new one under Settings → GAME → Disc image.",
-                broken.size()))
-            .setNegativeButton(t("Cancel"), null)
-            .setNeutralButton(t("Show broken files"), (d, w) -> showBrokenList(broken))
-            .setPositiveButton(t("Play anyway"), (d, w) -> startGame())
-            .show();
-    }
-
-    private void showBrokenList(java.util.List<String> broken) {
-        StringBuilder list = new StringBuilder();
-        int shown = Math.min(20, broken.size());
-        for (int i = 0; i < shown; i++) list.append("• ").append(broken.get(i)).append('\n');
-        if (broken.size() > shown) list.append(t("…and %d more", broken.size() - shown)).append('\n');
-        new DlDialog(this)
-            .setTitle(t("Broken files"))
-            .setMessage(list.toString().trim())
-            .setNegativeButton(t("Back"), (d, w) -> showDamaged(broken))
-            .setPositiveButton(t("Play anyway"), (d, w) -> startGame())
-            .show();
-    }
-
-    private void checkFiles(String sha1) {
-        final File iso = mFoundIsoFile;
-        if (iso == null) return;
-        mVerifyCancelled = false;
-        busyStart(t("Checking the game files... %d%% (tap to cancel)", 0), () -> mVerifyCancelled = true);
-        Executors.newSingleThreadExecutor().execute(() -> {
-            java.util.List<String> broken = null;
-            String error = null;
-            try {
-                final long[] last = {0};
-                broken = DiscCheck.brokenFiles(this, iso, new DiscCheck.Progress() {
-                    @Override public void onProgress(long done, long total) {
-                        long now = System.currentTimeMillis();
-                        if (now - last[0] < 150) return;
-                        last[0] = now;
-                        int pct = (int) (done * 100 / Math.max(1, total));
-                        runOnUiThread(() -> busyProgress(pct, t("Checking the game files... %d%% (tap to cancel)", pct)));
-                    }
-                    @Override public boolean cancelled() { return mVerifyCancelled; }
-                });
-            } catch (IOException e) {
-                error = e.getMessage();
-            }
-            final java.util.List<String> result = broken;
-            final String err = error;
-            runOnUiThread(() -> {
-                busyEnd();
-                checkIsoAndRefreshUi();
-                if (err != null) {
-                    new DlDialog(this).setTitle(t("Error reading the ISO")).setMessage(err)
-                        .setPositiveButton(t("OK"), null).show();
-                    return;
-                }
-                if (result == null) return; // cancelled
-                DiscCheck.cacheBroken(this, iso, result);
-                confirmMismatch(sha1);
-            });
-        });
-    }
-
-    private volatile boolean mVerifyCancelled;
-
-    private void verifyIso(boolean thenPlay) {
-        final File iso = mFoundIsoFile;
-        if (iso == null) return;
-        mVerifyCancelled = false;
-        busyStart(t("Checking ISO hash... %d%% (tap to cancel)", 0), () -> mVerifyCancelled = true);
-        Executors.newSingleThreadExecutor().execute(() -> {
-            String sha1 = null;
-            String error = null;
-            try {
-                final long[] last = {0};
-                sha1 = DiscCheck.sha1(iso, new DiscCheck.Progress() {
-                    @Override public void onProgress(long done, long total) {
-                        long now = System.currentTimeMillis();
-                        if (now - last[0] < 150) return;
-                        last[0] = now;
-                        int pct = (int) (done * 100 / Math.max(1, total));
-                        runOnUiThread(() -> busyProgress(pct, t("Checking ISO hash... %d%% (tap to cancel)", pct)));
-                    }
-                    @Override public boolean cancelled() { return mVerifyCancelled; }
-                });
-            } catch (IOException e) {
-                error = e.getMessage();
-            }
-            final String result = sha1, err = error;
-            runOnUiThread(() -> {
-                busyEnd();
-                if (err != null) {
-                    checkIsoAndRefreshUi();
-                    new DlDialog(this).setTitle(t("Error reading the ISO")).setMessage(err)
-                        .setPositiveButton(t("OK"), null).show();
-                    return;
-                }
-                if (result == null) { // cancelled
-                    checkIsoAndRefreshUi();
-                    return;
-                }
-                DiscCheck.cacheSha1(this, iso, result);
-                checkIsoAndRefreshUi();
-                boolean match = result.equals(DiscCheck.REDUMP_SHA1);
-                if (match) {
-                    Toast.makeText(this, t("✅ ISO verified: matches the Redump dump."), Toast.LENGTH_LONG).show();
-                    if (thenPlay) startGame();
-                } else {
-                    confirmMismatch(result);
-                }
-            });
-        });
-    }
-
-    private void startGame() {
-        if (mFoundIsoFile != null && mFoundIsoFile.exists()) {
+    // The disc may be played: the data folder is looked at next.
+    @Override
+    public void discAccepted() {
+        File disc = mDisc.file();
+        if (disc != null && disc.exists()) {
             // A chosen data folder needs "All files access" (it may have been
             // revoked in the Android settings since): without it saves would
             // silently fail.
@@ -861,9 +493,10 @@ public class LauncherActivity extends AppActivity {
             }
             launchSunshine();
         } else {
-            Toast.makeText(this, t("Please select a valid ISO first."), Toast.LENGTH_SHORT).show();
+            mDisc.noDisc();
         }
     }
+
 
     private boolean mAllFilesForPlayOnly;
 
@@ -902,8 +535,8 @@ public class LauncherActivity extends AppActivity {
     // RESUME, and RESTART starts it afresh.
     private void gameButtons() {
         boolean bg = gameRunning();
-        btnPlay.setText(t(bg ? "RESUME" : "PLAY"));
-        btnRestart.setVisibility(bg && btnPlay.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+        btnGame.setText(t(bg ? "RESUME" : "PLAY"));
+        btnRestart.setVisibility(bg && btnGame.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
     }
 
     // the game's process ends; unsaved progress is lost, saved games are written already
@@ -929,8 +562,8 @@ public class LauncherActivity extends AppActivity {
     private void restartGame() {
         endGame("game restarted from the main menu");
         btnRestart.setVisibility(View.GONE);
-        btnPlay.setText(t("PLAY"));
-        tvStatus.postDelayed(this::launchGame, 600);  // the old process needs a moment to go away
+        btnGame.setText(t("PLAY"));
+        later(this::play, 600);  // the old process needs a moment to go away
     }
 
     // QUIT: the game too, if it still runs; what it saved goes to the sync file first
@@ -940,7 +573,7 @@ public class LauncherActivity extends AppActivity {
         endGame("game quit from the main menu");
         if (wasRunning && Sync.configured(this)) {
             Toast.makeText(this, t("Syncing…"), Toast.LENGTH_SHORT).show();
-            tvStatus.postDelayed(() -> Sync.run(this, (msg, changed) -> finishAffinity()), 600);
+            later(() -> Sync.run(this, (msg, changed) -> finishAffinity()), 600);
             return;
         }
         finishAffinity();
@@ -957,7 +590,7 @@ public class LauncherActivity extends AppActivity {
     // back from the game: what it saved goes to the sync file
     private void syncAfterGame() {
         if (!Sync.configured(this)) return;
-        tvStatus.postDelayed(() -> { if (!gameRunning()) Sync.run(this, (msg, changed) -> {
+        later(() -> { if (!gameRunning()) Sync.run(this, (msg, changed) -> {
             if (changed && msg != null) Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
         }); }, 1500); // the game's process needs a moment to go away
     }
@@ -965,12 +598,13 @@ public class LauncherActivity extends AppActivity {
     private boolean mModLanguageReady, mModConverting, mModPluginTried;
 
     private void startSunshineNow() {
+        final File disc = mDisc.file();
         // a mod's own game in a pack's language: which pack files fit, worked
         // out once (ModLanguage), and a word that not all of it is translated
-        Mods.Mod mod = mFoundIsoFile != null && !gameRunning() ? Mods.activeGame(this) : null;
+        Mods.Mod mod = disc != null && !gameRunning() ? Mods.activeGame(this) : null;
         // a mod installed as a whole image that the app keeps as files now (ModGame): once, before it plays
         if (!mModConverting && ModGame.toConvert(mod)) {
-            final File us = mFoundIsoFile;
+            final File us = disc;
             final Mods.Mod m = mod;
             android.app.Dialog dlg = choice(t("Making %s smaller", m.name), t("Only the files it changes are kept, "
                 + "and its disc image goes: about 1 GB less. Once, a minute or two."), new String[0], new Runnable[0]);
@@ -999,7 +633,7 @@ public class LauncherActivity extends AppActivity {
         // its code, when it is a plugin the app knows and the one in its folder is
         // missing or another (ModPlugin): fetched first, quietly; without it
         // (offline, say) the mod plays without its code, and the next start tries again
-        // (once for each PLAY: launchGame clears it)
+        // (once for each PLAY: play() clears it)
         if (!mModPluginTried && ModPlugin.needsFetch(this, mod)) {
             mModPluginTried = true;
             final Mods.Mod m = mod;
@@ -1021,7 +655,7 @@ public class LauncherActivity extends AppActivity {
         }
         String code = ModLanguage.code(this, mod);
         if (code != null && !mModLanguageReady) {
-            final File us = mFoundIsoFile;
+            final File us = disc;
             if (!ModLanguage.ready(this, mod, code, us))
                 Toast.makeText(this, t("Preparing the language for %s…", mod.name), Toast.LENGTH_SHORT).show();
             new Thread(() -> {
@@ -1038,17 +672,16 @@ public class LauncherActivity extends AppActivity {
             }, "ModLanguage").start();
             return;
         }
-        if (mFoundIsoFile != null && mFoundIsoFile.exists()) {
+        if (disc != null && disc.exists()) {
             DataDir.ensureLayout(this);
             CrashLog.markGameStarted(this);
             // the shader compile goes on during the game (SunshineActivity shows it)
             findViewById(R.id.panelShaders).setVisibility(View.GONE);
             Winter.gameStarting();
-            Intent intent = new Intent(this, SunshineActivity.class);
-            intent.putExtra("sms_disc", mFoundIsoFile.getAbsolutePath());
-            startActivity(intent);
+            startActivity(new Intent(this, SunshineActivity.class)
+                .putExtra(SunshineActivity.EXTRA_DISC, disc.getAbsolutePath()));
         } else {
-            Toast.makeText(this, t("Please select a valid ISO first."), Toast.LENGTH_SHORT).show();
+            mDisc.noDisc();
         }
     }
 

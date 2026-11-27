@@ -152,7 +152,7 @@ public class CutsceneActivity extends AppActivity {
     private void install() {
         try {
             List<CutscenePack.Movie> movies = CutscenePack.catalog(this);
-            File iso = LauncherActivity.findIsoFile(this);
+            File iso = DiscFinder.find(this);
             if (iso == null || !DiscCheck.checkHeader(iso).ok) {
                 done(false, t("The HD cutscenes are made from your own North American disc image (GMSE01). Set it first: Settings → GAME → Disc image."));
                 return;

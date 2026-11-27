@@ -156,7 +156,7 @@ public class LanguagePackActivity extends AppActivity {
             Arrays.sort(fs);
             for (File f : fs) {
                 String n = f.getName().toLowerCase(Locale.ROOT);
-                if ((n.endsWith(".iso") || n.endsWith(".gcm")) && f.length() > 10 * 1024 * 1024 && LauncherActivity.isEuropeanDisc(f))
+                if ((n.endsWith(".iso") || n.endsWith(".gcm")) && f.length() > 10 * 1024 * 1024 && DiscFinder.isEuropean(f))
                     return f;
             }
         }
@@ -164,7 +164,7 @@ public class LanguagePackActivity extends AppActivity {
     }
 
     private void refresh() {
-        File pal = europeanDisc(), us = LauncherActivity.findIsoFile(this);
+        File pal = europeanDisc(), us = DiscFinder.find(this);
         StringBuilder sb = new StringBuilder();
         sb.append(us != null && DiscCheck.checkHeader(us).ok ? "✓  " + t("North American disc: %s", us.getName())
             : "⚠  " + t("No North American disc (GMSE01) set: Settings → GAME → Disc image"));
@@ -276,7 +276,7 @@ public class LanguagePackActivity extends AppActivity {
     // --- building ------------------------------------------------------------------
 
     private void build() {
-        File pal = europeanDisc(), us = LauncherActivity.findIsoFile(this);
+        File pal = europeanDisc(), us = DiscFinder.find(this);
         if (pal == null || us == null) return;
         String bad = LanguagePackBuilder.checkDiscs(pal, us);
         if (bad != null) {
