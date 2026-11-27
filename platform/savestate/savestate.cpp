@@ -728,13 +728,29 @@ void port_savestate_hint(PortSaveStateHint* out)
 		out->hasImage[i] = port_button_glyph && port_button_glyph(PORT_PROMPT_SAVESTATE + i) != nullptr;
 }
 
+extern "C" void port_irq_check(void);
+extern "C" int port_thp_video_decode_busy(void);
+extern "C" void port_thp_video_decode_settle(void);
+// Disc reads, interrupt work, or work on the port's own threads still under
+// way. A movie's frame decoding on its host thread (platform/thp/
+// thp_decode.cpp) ends in a moment, so it is waited for and its interrupt
+// runs. From chasem-dev/sms-pc-port b136bd3, without its DSP mixer thread.
+static bool game_busy()
+{
+	for (int i = 0; i < 32 && port_thp_video_decode_busy(); i++) {
+		port_thp_video_decode_settle();
+		port_irq_check();
+	}
+	return port_dvd_busy() || port_os_irq_work_pending() || port_thp_video_decode_busy();
+}
+
 int port_savestate_save(const PortSaveStatePortable* portable)
 {
 	if (g_writing.exchange(true)) {
 		set_message("Still saving the last state");
 		return 0;
 	}
-	if (port_dvd_busy() || port_os_irq_work_pending()) {
+	if (game_busy()) {
 		g_writing = false;
 		set_message("Could not save the state: the game is busy");
 		return 0;
@@ -787,7 +803,7 @@ int port_savestate_can_load_exact(const char* path)
 	const Info now = current_info();
 	const char* why = nullptr;
 	return savestate::read_file(path, &chunks, kWanted, 2) && read_info(chunks, &saved) && same_game(saved, now)
-	       && exact_compatible(saved, now, &why) && !port_dvd_busy() && !port_os_irq_work_pending()
+	       && exact_compatible(saved, now, &why) && !game_busy()
 	       && threads_match(chunks);
 }
 
@@ -800,7 +816,7 @@ int port_savestate_exact_waits(const char* path)
 	const char* why = nullptr;
 	return savestate::read_file(path, &chunks, kWanted, 2) && read_info(chunks, &saved) && same_game(saved, now)
 	       && exact_compatible(saved, now, &why)
-	       && (port_dvd_busy() || port_os_irq_work_pending() || !threads_match(chunks));
+	       && (game_busy() || !threads_match(chunks));
 }
 
 int port_savestate_load_exact(const char* path, PortSaveStatePortable* portable, int* hasPortable)
@@ -831,7 +847,7 @@ int port_savestate_load_exact(const char* path, PortSaveStatePortable* portable,
 		port_log("[savestate] %s: loading the position only: %s\n", path, why);
 		return 0;
 	}
-	if (port_dvd_busy() || port_os_irq_work_pending()) {
+	if (game_busy()) {
 		port_log("[savestate] %s: the game is busy; loading the position only\n", path);
 		return 0;
 	}
