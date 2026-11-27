@@ -361,7 +361,7 @@ public class ModsActivity extends AppActivity {
             String[] own = DataDir.texturesDir(this).list();
             if (own != null && own.length > 0) packs++;
         }
-        mTexWarn.setText("⚠  " + t(SettingsActivity.TEXTURE_MIX));
+        mTexWarn.setText("⚠  " + t(SettingsTextures.TEXTURE_MIX));
         mTexWarn.setVisibility(packs > 1 && mTab == 0 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < 2; i++) mTabs[i].setTextColor(i == mTab ? GOLD : DIM);
         mHint.setText(mTab == 0
