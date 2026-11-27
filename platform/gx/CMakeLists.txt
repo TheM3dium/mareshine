@@ -183,6 +183,15 @@ if(SMS_GX_BUILD_TESTS)
         add_test(NAME gx_widescreen_2x_test COMMAND gx_widescreen_test 2)
         set_tests_properties(gx_widescreen_1x_test gx_widescreen_2x_test PROPERTIES SKIP_RETURN_CODE 77)
     endif()
+    # These two hand the renderer textures in their own static arrays. It takes
+    # texture pointers as 32-bit game addresses now, so the tests are linked at
+    # a low address like the game itself (a PIE's data is above 4 GiB).
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
+        foreach(_t gx_selftest gx_widescreen_test)
+            target_compile_options(${_t} PRIVATE -fno-pie)
+            target_link_options(${_t} PRIVATE -no-pie)
+        endforeach()
+    endif()
     add_executable(gx_hires_test tests/gx_hires_test.cpp ${SMS_GX_MSL_MATH} ${SMS_GX_PORT_CHEATS})
     target_include_directories(gx_hires_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(gx_hires_test PRIVATE sms_gx)
