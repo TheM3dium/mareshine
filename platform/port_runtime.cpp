@@ -100,6 +100,9 @@ extern "C" int port_active_frame_rate;
 int port_active_frame_rate = 30;
 extern "C" int port_high_fps_active;
 int port_high_fps_active = 0;
+// Frames the episode select has run (framerate-46), for its per-frame steps at 60 and 120.
+extern "C" unsigned int port_select_frame;
+unsigned int port_select_frame = 0;
 
 // "16:9", "21:9", "16:10", "on" (16:9), "off"/"0", or a ratio such as 1.85.
 static float parse_widescreen(const char* v)
