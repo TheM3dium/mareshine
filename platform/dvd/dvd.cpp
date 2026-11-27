@@ -11,11 +11,13 @@
 #include <dolphin/os.h>
 #include <dolphin/vi.h>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 #include <fcntl.h>
 #include <unistd.h>
+#include <time.h>
 #include "port_host.h"
 #include <sys/stat.h>
 #include <dirent.h>
@@ -1047,25 +1049,46 @@ extern "C" BOOL DVDCloseDir(DVDDir* dir) { return TRUE; }
 // Streaming audio (DTK): the region is read whole and played by the Audio
 // Interface (platform/audio/dtk.cpp). The stream stops at the end of its
 // region; DVDStopStreamAtEndAsync asks for nothing more.
-extern "C" void port_dtk_prepare(u32 base, u32 offset, std::vector<u8>& data);
+void port_dtk_prepare(u32 base, u32 offset, std::shared_ptr<const std::vector<u8>> file, size_t start, size_t size);
 extern "C" void port_dtk_cancel(void);
 extern "C" u32 port_dtk_play_addr(void);
 extern "C" int port_dtk_active(void);
 
 extern "C" BOOL DVDPrepareStreamAsync(DVDFileInfo* fi, u32 length, u32 offset, DVDCallback cb)
 {
-	std::vector<u8> data;
+	// The song's file is read whole, on the game's thread (4 to 9 MB in Super
+	// Mario Eclipse), and kept: a song that loops is prepared again each time
+	// round, and reading it anew stalled the game for as long as the storage
+	// took (53 ms cold on a POCO X3, 10 ms from the system's cache).
+	static std::shared_ptr<const std::vector<u8>> s_song;
+	static u32 s_song_entry = ~0u;
 	u32 entry = fi->startAddr;
+	size_t start = 0, size = 0;
+	std::shared_ptr<const std::vector<u8>> file;
 	if (entry < g_fst.size() && !g_fst[entry].dir && offset < g_fst[entry].length) {
-		u32 len = g_fst[entry].length - offset;
-		if (length && length < len)
-			len = length;
-		data.resize(len);
-		DVDFileInfo tmp = *fi;
-		s32 n           = do_read(&tmp, data.data(), (s32)len, (s32)offset);
-		data.resize(n > 0 ? (size_t)n : 0);
+		if (s_song_entry != entry || !s_song) {
+			s_song.reset(); // one song at a time
+			auto whole = std::make_shared<std::vector<u8>>(g_fst[entry].length);
+			DVDFileInfo tmp = *fi;
+			struct timespec t0, t1;
+			clock_gettime(CLOCK_MONOTONIC, &t0);
+			s32 n = do_read_raw(&tmp, whole->data(), (s32)whole->size(), 0);
+			clock_gettime(CLOCK_MONOTONIC, &t1);
+			double ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+			if (ms >= 8.0)
+				port_log("[dvd] music stream: %.1f MB read in %.0f ms on the game thread\n",
+				         whole->size() / 1048576.0, ms);
+			whole->resize(n > 0 ? (size_t)n : 0);
+			s_song       = whole;
+			s_song_entry = entry;
+		}
+		file  = s_song;
+		start = offset;
+		size  = g_fst[entry].length - offset;
+		if (length && length < size)
+			size = length;
 	}
-	port_dtk_prepare(entry, offset, data);
+	port_dtk_prepare(entry, offset, file, start, size);
 	if (cb)
 		port_irq_defer([fi, cb]() { cb(0, fi); });
 	return TRUE;

@@ -25,6 +25,7 @@
 #include "port_platform.h"
 #include <dolphin/ai.h>
 
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -36,9 +37,13 @@ struct Dtk {
 	std::mutex mu;
 	// DVD side: the prepared region
 	bool active;
-	u32 base, offset; // startAddr of the file, file offset of data[0]
-	std::vector<u8> data;
-	size_t pos;       // bytes of data decoded
+	u32 base, offset; // startAddr of the file, file offset the region starts at
+	// The song's file, whole, shared with the DVD side, which keeps it for the
+	// next time the same song is prepared (its loop): the region is
+	// [start, start + size) of it.
+	std::shared_ptr<const std::vector<u8>> file;
+	size_t start, size;
+	size_t pos;       // bytes of the region decoded
 	s16 block[28 * 2];
 	int index;        // next frame of block
 	s32 hl1, hl2, hr1, hr2;
@@ -76,12 +81,12 @@ s16 decode_sample(s32 bits, s32 q, s32& hist1, s32& hist2)
 void next_frame(s16& l, s16& r)
 {
 	if (g.index >= 28) {
-		if (!g.active || g.pos + 32 > g.data.size()) {
+		if (!g.active || !g.file || g.pos + 32 > g.size) {
 			g.active = false; // stopped at the end of the region
 			l = r = 0;
 			return;
 		}
-		const u8* b = &g.data[g.pos];
+		const u8* b = g.file->data() + g.start + g.pos;
 		for (int i = 0; i < 28; i++) {
 			g.block[i * 2]     = decode_sample(b[4 + i] & 0xf, b[0], g.hl1, g.hl2);
 			g.block[i * 2 + 1] = decode_sample(b[4 + i] >> 4, b[1], g.hr1, g.hr2);
@@ -98,23 +103,30 @@ void next_frame(s16& l, s16& r)
 
 // --- DVD side -------------------------------------------------------------------
 
-extern "C" void port_dtk_prepare(u32 base, u32 offset, std::vector<u8>& data)
+void port_dtk_prepare(u32 base, u32 offset, std::shared_ptr<const std::vector<u8>> file, size_t start, size_t size)
 {
 	std::lock_guard<std::mutex> lk(g.mu);
+	if (!file || start > file->size())
+		start = size = 0;
+	else if (size > file->size() - start)
+		size = file->size() - start;
 	g.base   = base;
 	g.offset = offset;
-	g.data.swap(data);
+	g.file   = size ? std::move(file) : nullptr;
+	g.start  = start;
+	g.size   = size;
 	g.pos    = 0;
 	g.index  = 28;
 	g.hl1 = g.hl2 = g.hr1 = g.hr2 = 0;
-	g.active = !g.data.empty();
+	g.active = size != 0;
 }
 
 extern "C" void port_dtk_cancel(void)
 {
 	std::lock_guard<std::mutex> lk(g.mu);
 	g.active = false;
-	g.data.clear();
+	g.file.reset();
+	g.size  = 0;
 	g.pos   = 0;
 	g.index = 28;
 }

@@ -87,6 +87,10 @@ RUNS = {
     'ecl-petey': dict(game='eclipse', kind='shots', env={'SMS_AUTOPRESS': ECL_WARP_AP, 'SMS_WARP': '72,0'},
                       card='ecl-firstboot', shots=[5700, 6000, 6600, 7200, 7800], timeout=1500,
                       desc='Eclipse Fire Petey (SMS_WARP=72,0)'),
+    'ecl-petey-audio': dict(game='eclipse', kind='audio',
+                            env={'SMS_AUTOPRESS': ECL_WARP_AP, 'SMS_WARP': '72,0', 'SMS_AUDIO': '1'},
+                            card='ecl-firstboot', shots=[7800], timeout=1500,
+                            desc="the Fire Petey run with audio: the stage's streamed song, first 88 s of SMS_AUDIO_WAV"),
     # Luigi and Piantissimo, whom only a save that has unlocked them can
     # pick: tools/regress/character.py (gdb) sets the character as the
     # Tutorial loads and reports the moveset's better_movement.prm values and
@@ -108,7 +112,8 @@ GROUPS = {
     'plaza': ['plaza', 'plaza-audio'],
     'fps60': ['gate30', 'gate60'],
     'fps120': ['gate30', 'gate60', 'gate120'],
-    'eclipse': ['ecl-firstboot', 'ecl-tutorial', 'ecl-luigi', 'ecl-piantissimo', 'ecl-petey', 'ecl-zhine'],
+    'eclipse': ['ecl-firstboot', 'ecl-tutorial', 'ecl-luigi', 'ecl-piantissimo', 'ecl-petey', 'ecl-petey-audio',
+                'ecl-zhine'],
 }
 GROUPS['vanilla'] = GROUPS['title'] + GROUPS['plaza'] + GROUPS['fps120']
 GROUPS['all'] = GROUPS['vanilla'] + GROUPS['eclipse']
