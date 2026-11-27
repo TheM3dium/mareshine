@@ -307,6 +307,8 @@ public class SunshineActivity extends SDLActivity {
     // platform/pad/pad.cpp: a hint in the notice line, param 1 = the MENU
     // button (Select) was tapped once, the menu wants two taps
     private static final int COMMAND_HINT = 0x8008;
+    // platform/gx/src/gx_overlay.cpp: this session ran clearly under 30 FPS
+    private static final int COMMAND_SLOW = 0x800B;
 
     // platform/port_runtime.cpp: subtitles turned on (1) or off (0) in the
     // game's own options; the app's "Subtitles in cutscenes" follows
@@ -482,6 +484,10 @@ public class SunshineActivity extends SDLActivity {
             java.util.Map<String, String> m = Settings.read(this);
             m.put("SMS_SUBTITLES", (Integer) param != 0 ? "1" : "0");
             Settings.write(this, m);
+            return true;
+        }
+        if (command == COMMAND_SLOW) {
+            PerformanceOffer.slowSession(this);
             return true;
         }
         if (command == COMMAND_HINT && param instanceof Integer) {

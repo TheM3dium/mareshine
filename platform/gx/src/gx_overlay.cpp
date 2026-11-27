@@ -33,6 +33,9 @@ std::atomic<int> s_speedIndex(0);
 
 double nowSeconds() { return gx::monoSeconds(); }
 
+// The app's activity (SunshineActivity.COMMAND_SLOW), on Android only.
+extern "C" __attribute__((weak)) int SDL_AndroidSendMessage(uint32_t command, int param);
+
 // Frame timing over a sliding one-second window, refreshed once a second so
 // the numbers are readable, with where the game thread's time went. It counts
 // the game's frames (display copies); frames the VI layer does not present
@@ -47,6 +50,9 @@ struct FrameClock {
     GXPCTimes per = {};
     double gameMs = 0;
     uint32_t total = 0;
+    // seconds of this session, and those clearly under the game's own 30 FPS
+    uint32_t seconds = 0, slowSeconds = 0;
+    bool slowTold = false;
 
     void tick() {
         double t = nowSeconds();
@@ -88,6 +94,16 @@ struct FrameClock {
                 gx::logmsg("GX breakdown: vertices %.2f, draws %.2f, textures %.2f, copies %.2f, peeks %.2f ms/frame",
                            per.vertices, per.draws, per.textures, per.copies, per.peeks);
                 lastLog = t;
+            }
+            // A session that stays clearly under 30 FPS is told to the app, once:
+            // most of at least two minutes (a loading screen or a busy moment
+            // is neither). The app then offers its performance mode.
+            seconds++;
+            if (fps < 24.0) slowSeconds++;
+            if (!slowTold && seconds >= 120 && slowSeconds * 10 >= seconds * 6) {
+                slowTold = true;
+                gx::logmsg("slow session: %u of %u seconds under 24 FPS", slowSeconds, seconds);
+                if (SDL_AndroidSendMessage) SDL_AndroidSendMessage(0x800B, int(slowSeconds * 100 / seconds));
             }
             atWindow = now;
             windowStart = t;

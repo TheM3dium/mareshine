@@ -26,10 +26,39 @@ final class PerformanceOffer {
         return "1".equals(Settings.read(c).get(KEY));
     }
 
+    // The game's process leaves this file when a session ran clearly under
+    // 30 FPS with the mode off (platform/gx/src/gx_overlay.cpp tells it); a
+    // file, since the two processes do not share their preferences' memory.
+    private static java.io.File slowMarker(Context c) { return new java.io.File(c.getFilesDir(), "slow-session"); }
+
+    static void slowSession(Context c) {
+        if (on(c)) return;
+        try {
+            new java.io.FileOutputStream(slowMarker(c)).close();
+        } catch (java.io.IOException ignored) {
+        }
+    }
+
+    private static final String SLOW_ASKED = "slowAsked";
+
     // Once per installation, on a device whose fastest tier is one or two of
-    // at least four cores, clearly faster than the rest.
+    // at least four cores, clearly faster than the rest; and on such a device
+    // again after a session that ran slowly without it (twice at most).
     static void offer(Activity a) {
         SharedPreferences p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        java.io.File slow = slowMarker(a);
+        boolean wasSlow = slow.exists();
+        if (wasSlow) slow.delete();
+        int slowAsked = p.getInt(SLOW_ASKED, 0);
+        if (wasSlow && !on(a) && slowAsked < 2 && p.getBoolean(ASKED, false) && fewFastCores()) {
+            p.edit().putInt(SLOW_ASKED, slowAsked + 1).apply();
+            new DlDialog(a).setTitle(t("Turn on the performance mode?"))
+                .setMessage(t("The game ran clearly under 30 FPS for most of your last session. Your device has only two fast CPU cores: the performance mode keeps the game on them and gives the graphics driver a core of its own, which can raise the frame rate a lot. You can switch it off any time under Settings, Video, Performance mode."))
+                .setNegativeButton(t("No thanks"), null)
+                .setPositiveButton(t("Turn on"), (d, w) -> Settings.put(a, KEY, "1"))
+                .show();
+            return;
+        }
         if (p.getBoolean(ASKED, false)) return;
         if (on(a) || !fewFastCores()) {
             p.edit().putBoolean(ASKED, true).apply();

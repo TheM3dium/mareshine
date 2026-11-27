@@ -1051,5 +1051,6 @@
  "Winter music": "Música de invierno",
  "the sync file cannot be read (damaged, or still being uploaded)": "no se puede leer el archivo de sincronización (dañado o aún subiéndose)",
  "the chosen file is not a Mareshine sync file": "el archivo elegido no es un archivo de sincronización de Mareshine",
- "This device has no setting for that. Download the update from %s": "Este dispositivo no tiene ese ajuste. Descarga la actualización desde %s"
+ "This device has no setting for that. Download the update from %s": "Este dispositivo no tiene ese ajuste. Descarga la actualización desde %s",
+ "The game ran clearly under 30 FPS for most of your last session. Your device has only two fast CPU cores: the performance mode keeps the game on them and gives the graphics driver a core of its own, which can raise the frame rate a lot. You can switch it off any time under Settings, Video, Performance mode.": "El juego fue claramente por debajo de 30 FPS durante la mayor parte de tu última sesión. Tu dispositivo solo tiene dos núcleos rápidos: el modo de rendimiento mantiene el juego en ellos y da al controlador gráfico un núcleo propio, lo que puede subir mucho la tasa de fotogramas. Puedes desactivarlo cuando quieras en Ajustes, Vídeo, Modo rendimiento."
 }
