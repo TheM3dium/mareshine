@@ -504,6 +504,7 @@ public class SettingsActivity extends AppActivity {
         }
         if (mOpen != null) closeOptions(false);
         mList.removeAllViews();
+        ((ScrollView) mList.getParent()).scrollTo(0, 0);  // a tapped tab starts at its top
         mRows.clear();
         showDescription("");
         switch (mTabs.get(idx)) {
