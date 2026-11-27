@@ -7,14 +7,8 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -47,7 +41,7 @@ final class WinterFrame {
                 JSONObject o = a.getJSONObject(i);
                 Item it = new Item();
                 it.name = o.getString("name");
-                it.url = base(c, o.getString("url"));
+                it.url = Fetch.base(c, o.getString("url"));
                 it.sha256 = o.getString("sha256").toLowerCase(Locale.ROOT);
                 it.size = o.optLong("size");
                 if (it.name.matches("overlay[A-Za-z0-9_]*\\.png") && it.sha256.length() == 64) out.add(it);
@@ -56,16 +50,6 @@ final class WinterFrame {
             // a build without the list
         }
         return out;
-    }
-
-    // Test builds: SMS_PLUGIN_BASE in settings.txt serves the files from
-    // elsewhere (a test server or a file:// folder before they are published),
-    // as for the mods' plugins; the SHA-256 still decides.
-    static String base(Context c, String url) {
-        if (!CrashLog.BuildConfigInfo.version(c).contains("dev")) return url;
-        String b = Settings.read(c).getOrDefault("SMS_PLUGIN_BASE", "").trim();
-        if (b.isEmpty()) return url;
-        return (b.endsWith("/") ? b : b + "/") + url.substring(url.lastIndexOf('/') + 1);
     }
 
     /** True when every listed image is in place (size checked; the SHA-256 was checked on download). */
@@ -101,11 +85,11 @@ final class WinterFrame {
         boolean all = true;
         for (Item it : list(c)) {
             File dst = new File(d, it.name);
-            if (it.sha256.equals(sha256(dst))) continue;
+            if (it.sha256.equals(Fetch.sha256(dst))) continue;
             File part = new File(d, it.name + ".part");
             try {
-                download(it.url, part, it.size);
-                if (!it.sha256.equals(sha256(part))) throw new IOException("SHA-256 differs");
+                Fetch.download(it.url, part, it.size);
+                if (!it.sha256.equals(Fetch.sha256(part))) throw new IOException("SHA-256 differs");
                 dst.delete();
                 if (!part.renameTo(dst)) throw new IOException("cannot move to " + dst);
                 android.util.Log.i("Mareshine", "winter frame: " + it.name + " fetched");
@@ -116,56 +100,5 @@ final class WinterFrame {
             }
         }
         return all;
-    }
-
-    static void download(String url, File to, long size) throws IOException { download(url, to, size, null); }
-
-    /** `bytes` hears of every piece written (for a progress bar). */
-    static void download(String url, File to, long size, java.util.function.LongConsumer bytes) throws IOException {
-        long max = size > 0 ? size : 16L << 20;
-        for (int redirects = 0; redirects < 8; redirects++) {
-            java.net.URLConnection uc = new URL(url).openConnection();
-            uc.setConnectTimeout(15000);
-            uc.setReadTimeout(20000);
-            HttpURLConnection h = uc instanceof HttpURLConnection ? (HttpURLConnection) uc : null;
-            try {
-                if (h != null) {
-                    h.setInstanceFollowRedirects(false);
-                    h.setRequestProperty("User-Agent", "Mareshine");
-                    int code = h.getResponseCode();
-                    if (code / 100 == 3) {
-                        url = new URL(new URL(url), h.getHeaderField("Location")).toString();
-                        continue;
-                    }
-                    if (code != 200) throw new IOException("HTTP " + code);
-                }
-                try (InputStream in = uc.getInputStream(); OutputStream out = new FileOutputStream(to)) {
-                    byte[] buf = new byte[1 << 16];
-                    long got = 0;
-                    for (int n; (n = in.read(buf)) > 0; ) {
-                        got += n;
-                        if (got > max) throw new IOException("larger than expected");
-                        out.write(buf, 0, n);
-                        if (bytes != null) bytes.accept(n);
-                    }
-                }
-                return;
-            } finally {
-                if (h != null) h.disconnect();
-            }
-        }
-        throw new IOException("too many redirects");
-    }
-
-    static String sha256(File f) {
-        if (f == null || !f.isFile()) return null;
-        try (InputStream in = new FileInputStream(f)) {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] buf = new byte[1 << 16];
-            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
-            return CutscenePack.hex(md.digest());
-        } catch (Exception e) {
-            return null;
-        }
     }
 }

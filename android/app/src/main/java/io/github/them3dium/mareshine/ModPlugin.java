@@ -12,9 +12,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
 import java.util.Locale;
 
 /**
@@ -94,7 +91,7 @@ final class ModPlugin {
                 if (f == null) continue;
                 String url = f.optString("url"), sha = f.optString("sha256").toLowerCase(Locale.ROOT);
                 if (url.isEmpty() || sha.length() != 64) continue;
-                return new Known(id, abi, base(ctx, url), sha, f.optLong("size"));
+                return new Known(id, abi, Fetch.base(ctx, url), sha, f.optLong("size"));
             }
         } catch (Exception ignored) {
             // none known (a build without the list)
@@ -102,21 +99,11 @@ final class ModPlugin {
         return null;
     }
 
-    // Test builds: SMS_PLUGIN_BASE in settings.txt serves the files from elsewhere
-    // (a test server or a file:// folder before the plugin is published); the
-    // SHA-256 still decides.
-    private static String base(Context ctx, String url) {
-        if (!CrashLog.BuildConfigInfo.version(ctx).contains("dev")) return url;
-        String b = Settings.read(ctx).getOrDefault("SMS_PLUGIN_BASE", "").trim();
-        if (b.isEmpty()) return url;
-        return (b.endsWith("/") ? b : b + "/") + url.substring(url.lastIndexOf('/') + 1);
-    }
-
     /** True when the mod should have a plugin the app knows, and the one in its folder is not it. */
     static boolean needsFetch(Context ctx, Mods.Mod mod) {
         if (mod == null || mod.dir == null || !mod.code) return false;
         Known k = known(ctx, mod.id);
-        return k != null && !k.sha256.equals(sha256(k.file(mod.dir)));
+        return k != null && !k.sha256.equals(Fetch.sha256(k.file(mod.dir)));
     }
 
     /**
@@ -129,13 +116,13 @@ final class ModPlugin {
         Known k = known(ctx, id);
         if (k == null || modDir == null) return false;
         File dst = k.file(modDir);
-        if (k.sha256.equals(sha256(dst))) return true;
+        if (k.sha256.equals(Fetch.sha256(dst))) return true;
         File dir = dst.getParentFile();
         if (dir == null || (!dir.isDirectory() && !dir.mkdirs())) return false;
         File part = new File(dir, dst.getName() + ".part");
         try {
-            download(k.url, part, k.size);
-            if (!k.sha256.equals(sha256(part))) throw new IOException("SHA-256 differs");
+            Fetch.download(k.url, part, k.size);
+            if (!k.sha256.equals(Fetch.sha256(part))) throw new IOException("SHA-256 differs");
             dst.delete();
             if (!part.renameTo(dst)) throw new IOException("cannot move to " + dst);
             android.util.Log.i("Mareshine", "plugin " + id + ": " + dst.getName() + " fetched");
@@ -144,55 +131,6 @@ final class ModPlugin {
             android.util.Log.i("Mareshine", "plugin " + id + ": not fetched (" + e.getMessage() + ")");
             part.delete();
             return false;
-        }
-    }
-
-    private static void download(String url, File to, long size) throws IOException {
-        long max = size > 0 ? size : 64L << 20;
-        for (int redirects = 0; redirects < 8; redirects++) {
-            java.net.URLConnection uc = new URL(url).openConnection();
-            uc.setConnectTimeout(15000);
-            uc.setReadTimeout(20000);
-            HttpURLConnection c = uc instanceof HttpURLConnection ? (HttpURLConnection) uc : null;
-            try {
-                if (c != null) {
-                    c.setInstanceFollowRedirects(false);
-                    c.setRequestProperty("User-Agent", "Mareshine");
-                    int code = c.getResponseCode();
-                    if (code / 100 == 3) {
-                        url = new URL(new URL(url), c.getHeaderField("Location")).toString();
-                        continue;
-                    }
-                    if (code != 200) throw new IOException("HTTP " + code);
-                }
-                try (InputStream in = uc.getInputStream(); OutputStream out = new FileOutputStream(to)) {
-                    byte[] buf = new byte[1 << 16];
-                    long got = 0;
-                    for (int n; (n = in.read(buf)) > 0; ) {
-                        got += n;
-                        if (got > max) throw new IOException("larger than expected");
-                        out.write(buf, 0, n);
-                    }
-                }
-                return;
-            } finally {
-                if (c != null) c.disconnect();
-            }
-        }
-        throw new IOException("too many redirects");
-    }
-
-    static String sha256(File f) {
-        if (f == null || !f.isFile()) return null;
-        try (InputStream in = new FileInputStream(f)) {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] buf = new byte[1 << 16];
-            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
-            StringBuilder s = new StringBuilder();
-            for (byte x : md.digest()) s.append(String.format(Locale.ROOT, "%02x", x));
-            return s.toString();
-        } catch (Exception e) {
-            return null;
         }
     }
 }

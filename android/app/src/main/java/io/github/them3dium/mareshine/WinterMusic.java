@@ -54,7 +54,7 @@ final class WinterMusic {
                 JSONObject o = a.getJSONObject(i);
                 WinterFrame.Item it = new WinterFrame.Item();
                 it.name = o.getString("name");
-                it.url = WinterFrame.base(c, o.getString("url"));
+                it.url = Fetch.base(c, o.getString("url"));
                 it.sha256 = o.getString("sha256").toLowerCase(Locale.ROOT);
                 it.size = o.optLong("size");
                 if (it.name.matches("winter_music_[0-9]+\\.ogg") && it.sha256.length() == 64) out.add(it);
@@ -102,7 +102,7 @@ final class WinterMusic {
         List<WinterFrame.Item> todo = new ArrayList<>();
         long total = 0;
         for (WinterFrame.Item it : list(c)) {
-            if (it.sha256.equals(WinterFrame.sha256(new File(d, it.name)))) continue;
+            if (it.sha256.equals(Fetch.sha256(new File(d, it.name)))) continue;
             todo.add(it);
             total += it.size;
         }
@@ -111,8 +111,8 @@ final class WinterMusic {
             File dst = new File(d, it.name);
             File part = new File(d, it.name + ".part");
             try {
-                WinterFrame.download(it.url, part, it.size, n -> sDone += n);
-                if (!it.sha256.equals(WinterFrame.sha256(part))) throw new IOException("SHA-256 differs");
+                Fetch.download(it.url, part, it.size, n -> sDone += n);
+                if (!it.sha256.equals(Fetch.sha256(part))) throw new IOException("SHA-256 differs");
                 dst.delete();
                 if (!part.renameTo(dst)) throw new IOException("cannot move to " + dst);
                 android.util.Log.i("Mareshine", "winter music: " + it.name + " fetched");

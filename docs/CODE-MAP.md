@@ -33,6 +33,10 @@ Where things live, for finding the code behind a report quickly. Every file star
 | Sync between devices | `Sync.java` (one zip file), `WifiSync.java` (same Wi-Fi) |
 | App updates | `Updates.java` |
 | Reports and device info sent to us | `ReportSend.java`, `DeviceInfo.java`, `tools/ratings-worker/` |
+| The winter event: snow, lights, logo, music player | `Winter.java` (its settings, dates, the music player), `SnowView.java`, `WinterLogoView.java` (the lights, from `res/raw/winter_lights_N`), `MusicGlowDrawable.java` (the glow round windows), `WinterTimeline.java`; the switches under the logo are in `LauncherActivity.java` |
+| A download that does not arrive or is refused: winter frame, winter music, a mod's plugin | `Fetch.java` (the download and the SHA-256 they share), `WinterFrame.java` (`assets/winter-frame.json`), `WinterMusic.java` (`assets/winter-music.json`), `ModPlugin.java` (`assets/plugins.json`); each keeps only files whose SHA-256 matches its list |
+| Performance mode: offered wrongly, or no effect | `PerformanceOffer.java`, `platform/android/performance.cpp` (CPU cores), `platform/gx/src/gx_glthread.cpp` |
+| The intros and tours (what's new) | `Intro.java` (which intro is due), `IntroActivity.java` (pages and flow), `IntroPictures.java`, `IntroFireworks.java`, `Tour.java` (the steps on the real screens) |
 | Warping in test builds | `Warp.java`, `platform/android/warp_android.cpp`, `gx_warp_menu.cpp` |
 
 ## The Android app (`android/app/src/main/java/io/github/them3dium/mareshine/`)
@@ -43,10 +47,12 @@ Two processes: the launcher and its screens, and the game (`:game`, `SunshineAct
 - **The game:** `SunshineActivity`, `GameMenuActivity` (the quick menu over the game), `SaveStates`, `SaveStatesActivity`, `GameAudio`, `Warp`.
 - **Settings:** `Settings` (settings.txt), `SettingsActivity` (the settings screen's frame: tabs, list, the panel on the right), `SettingsSection` (the kinds of rows; base of the tabs) with one file per tab: `SettingsGame`, `SettingsVideo` (+ `SettingsTextures`, `SettingsCutscenes`), `SettingsInput`, `SettingsCheats`, `SettingsMods`, `SettingsAchievements`, `SettingsOther` (+ `SettingsCredits`), `ControllerSettingsActivity`, `ControllerStickCapture`, `StickCalibrationActivity`, `StickBehavior`, `GyroCalibrateActivity`, `TouchLayoutActivity`, `TouchDraw`, `GcShapes`, `MenuKeys`.
 - **Content:** `TexturePackActivity`, `CutsceneActivity`, `CutscenePack`, `CutsceneConvert`, `LanguagePackActivity`, `LanguagePackBuilder`.
-- **Mods:** `Mods`, `ModsActivity`, `ModPageActivity`, `ModViews`, `ModFlows`, `ModInstallActivity`, `ModUpdates`, `ModGame`, `ModLanguage`, `EclipseMod`, `Vcdiff`, `Ratings`.
+- **Mods:** `Mods`, `ModsActivity`, `ModPageActivity`, `ModViews`, `ModFlows`, `ModInstallActivity`, `ModUpdates`, `ModGame`, `ModLanguage`, `EclipseMod`, `ModPlugin` (a mod's native code, downloaded), `Vcdiff`, `Ratings`.
 - **Achievements:** `Achievements`, `AchievementsActivity`.
 - **Logs and reports:** `CrashLog`, `StartLog`, `AnrLog`, `HangWatch`, `LogShare`, `ReportSend`, `DeviceInfo`.
 - **Syncing and updates:** `Sync`, `WifiSync`, `WifiSyncActivity`, `Updates`, `ShaderService` (shaders compiled while the menu shows).
+- **The winter event:** `Winter`, `SnowView`, `WinterLogoView`, `WinterTimeline`, `MusicGlowDrawable`, `WinterFrame`, `WinterMusic` (their downloads go through `Fetch`).
+- **Offers on the main menu:** `PerformanceOffer`, `AngleOffer`.
 - **Look and language:** `AppActivity` (every screen's base: layout, system bars), `DlDialog`, `MenuDialog`, `L`.
 
 ## The graphics (`platform/gx/src/`)
