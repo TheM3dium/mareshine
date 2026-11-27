@@ -46,7 +46,39 @@ public final class Settings {
     }
 
     public static Map<String, String> read(Context ctx) {
-        return parse(DataDir.settingsFile(ctx));
+        File f = DataDir.settingsFile(ctx);
+        Map<String, String> kept = kept(f);
+        if (kept != null) return kept;
+        Map<String, String> m = parse(f);
+        keep(f, m, false);
+        return m;
+    }
+
+    // The file as last read or written, kept: a screen asks for the settings
+    // dozens of times while it is built, on the main thread, and each time was
+    // a read of the file (the main menu's start: 29). The file's time and size
+    // show a change from outside (the game's process, Sync, an editor). Some
+    // storage keeps times only to two seconds, so what was read from a file
+    // changed moments ago is not trusted; what this process wrote itself is.
+    private static String sKeptPath;
+    private static long sKeptTime, sKeptSize;
+    private static boolean sKeptOwn;
+    private static Map<String, String> sKept;
+
+    private static synchronized Map<String, String> kept(File f) {
+        if (sKept == null || !f.getPath().equals(sKeptPath)) return null;
+        long time = f.lastModified();
+        if (time == 0 || time != sKeptTime || f.length() != sKeptSize) return null;
+        if (!sKeptOwn && Math.abs(System.currentTimeMillis() - time) < 2500) return null;
+        return new LinkedHashMap<>(sKept);  // the caller's own: many change theirs
+    }
+
+    private static synchronized void keep(File f, Map<String, String> m, boolean own) {
+        sKeptPath = f.getPath();
+        sKeptTime = f.lastModified();
+        sKeptSize = f.length();
+        sKeptOwn = own;
+        sKept = sKeptTime == 0 ? null : new LinkedHashMap<>(m);
     }
 
     // `name = value` per line; blank lines, lines starting with # and lines
@@ -75,9 +107,14 @@ public final class Settings {
     public static boolean write(Context ctx, Map<String, String> m) {
         File f = DataDir.settingsFile(ctx);
         File tmp = new File(f.getPath() + ".tmp");
-        if (writeTo(tmp, m) && tmp.renameTo(f)) return true;
-        tmp.delete();
-        return writeTo(f, m);
+        boolean ok = writeTo(tmp, m) && tmp.renameTo(f);
+        if (!ok) {
+            tmp.delete();
+            ok = writeTo(f, m);
+        }
+        if (ok) keep(f, m, true);
+        else synchronized (Settings.class) { sKept = null; }
+        return ok;
     }
 
     static final String HEADER = "# Mareshine settings (the app writes this file; name = value per line)";

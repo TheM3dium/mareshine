@@ -33,8 +33,15 @@ public final class DataDir {
 
     private DataDir() {}
 
+    // Asked once: Android looks the folder up anew each time (and makes sure it
+    // exists), and the menus ask dozens of times while a screen is built.
+    private static volatile File sDefault;
+
     public static File defaultDir(Context ctx) {
-        File d = ctx.getExternalFilesDir(null);
+        File d = sDefault;
+        if (d != null) return d;
+        d = ctx.getExternalFilesDir(null);
+        if (d != null) sDefault = d;  // none yet (storage not ready): asked again next time
         return d != null ? d : ctx.getFilesDir();
     }
 
