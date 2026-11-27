@@ -1,0 +1,28 @@
+Reason: port: a one-frame movie (Eclipse's blank stolennozuru.thp and omakeB.thp, standing in for movies it took out) ends on its first frame instead of two seconds of black. From chasem-dev/sms-pc-port (zz-movie-skip-03-placeholder-movies, b8f1cab), fitted to Mareshine's own skip code.
+--- a/src/System/MovieDirector.cpp
++++ b/src/System/MovieDirector.cpp
+@@ -683,6 +683,24 @@
+ 		nextState = STATE_FADE_OUT;
+ #endif
+ 
++#ifdef TARGET_PC
++	// A movie of one frame stands in for one a mod took out: Super Mario
++	// Eclipse v1.1.0 keeps stolennozuru.thp and omakeB.thp as single black
++	// frames. Retail fades in and out of black for two seconds; here it ends
++	// on its first frame, the way STATE_FADE_OUT ends a movie (the same mod
++	// site, so Eclipse still picks what follows). From chasem-dev's
++	// sms-pc-port (zz-movie-skip-03), fitted to this port's skip code.
++	if ((unk1C == STATE_FADE_IN || unk1C == STATE_PLAYING) && nextState == unk1C
++	    && desiredAppState == TApplication::APP_STATE_DEFAULT
++	    && THPPlayerGetTotalFrame() == 1) {
++		port_log("[movie] movie %d has one frame: ended at once\n", gpApplication.getMovie());
++		THPPlayerStop();
++		gpApplication.getFader()->setFadeStatus(
++		    TSMSFader::FADE_STATUS_FULLY_FADED_OUT);
++		desiredAppState = ({ typedef __typeof__(decideNextMode(&nextState)) sms_mod_r_; void* sms_mod_t_ = SMS_MOD_SITE(0x802B606C); sms_mod_t_ ? ((__typeof__(sms_mod_as_free(static_cast<sms_mod_r_ (TMovieDirector::*)(s32*)>(&TMovieDirector::decideNextMode))))sms_mod_t_)(this, &nextState) : decideNextMode(&nextState); });
++	}
++#endif
++
+ 	if (getGamePad()->isSomethingPushed()
+ 	    && gpCardManager->getLastStatus() != CARD_RESULT_BUSY
+ 	    && !unk30.check(0x2)) {
