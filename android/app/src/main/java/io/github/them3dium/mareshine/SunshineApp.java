@@ -9,6 +9,7 @@ public class SunshineApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Notice.watch(this);
         StartLog.tidy(this);
         StartLog.mark(this, "app starting" + (android.os.Build.VERSION.SDK_INT >= 28 ? " (" + getProcessName() + ")" : ""));
         L.init(this);

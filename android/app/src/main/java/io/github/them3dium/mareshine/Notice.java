@@ -16,6 +16,20 @@ final class Notice {
     private Notice() {}
 
     private static Toast sShown;
+    private static int sResumed;  // this process's screens in front (main thread)
+
+    /** Once per process (SunshineApp): counts the screens in front. */
+    static void watch(android.app.Application app) {
+        app.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityResumed(android.app.Activity a) { sResumed++; }
+            @Override public void onActivityPaused(android.app.Activity a) { sResumed--; }
+            @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {}
+            @Override public void onActivityStarted(android.app.Activity a) {}
+            @Override public void onActivityStopped(android.app.Activity a) {}
+            @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
+            @Override public void onActivityDestroyed(android.app.Activity a) {}
+        });
+    }
 
     /** Shows `text` for about two seconds, or about four with `longer`. From any thread. */
     static void show(Context c, CharSequence text, boolean longer) {
@@ -26,11 +40,10 @@ final class Notice {
             return;
         }
         try {
-            // Android shows a toast with a view only for an app on the screen;
-            // from the background it is the plain one
-            android.app.ActivityManager.RunningAppProcessInfo me = new android.app.ActivityManager.RunningAppProcessInfo();
-            android.app.ActivityManager.getMyMemoryState(me);
-            if (me.importance > android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
+            // Android shows a toast with a view only while one of the app's
+            // screens is in front (resumed), and drops it without a word
+            // otherwise: then it is the plain one
+            if (sResumed <= 0) {
                 Toast.makeText(app, text, longer ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
                 return;
             }

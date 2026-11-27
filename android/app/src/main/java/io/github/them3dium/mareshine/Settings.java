@@ -49,8 +49,11 @@ public final class Settings {
         File f = DataDir.settingsFile(ctx);
         Map<String, String> kept = kept(f);
         if (kept != null) return kept;
+        // the file's time and size as they were before it is read: a change
+        // that comes in meanwhile then shows at the next lookup
+        long time = f.lastModified(), size = f.length();
         Map<String, String> m = parse(f);
-        keep(f, m, false);
+        keep(f, time, size, m, false);
         return m;
     }
 
@@ -69,16 +72,19 @@ public final class Settings {
         if (sKept == null || !f.getPath().equals(sKeptPath)) return null;
         long time = f.lastModified();
         if (time == 0 || time != sKeptTime || f.length() != sKeptSize) return null;
-        if (!sKeptOwn && Math.abs(System.currentTimeMillis() - time) < 2500) return null;
+        boolean young = Math.abs(System.currentTimeMillis() - time) < 2500;
+        // whole seconds: storage that may keep times only to two seconds, where
+        // another process's change right after ours would not show
+        if (young && (!sKeptOwn || time % 1000 == 0)) return null;
         return new LinkedHashMap<>(sKept);  // the caller's own: many change theirs
     }
 
-    private static synchronized void keep(File f, Map<String, String> m, boolean own) {
+    private static synchronized void keep(File f, long time, long size, Map<String, String> m, boolean own) {
         sKeptPath = f.getPath();
-        sKeptTime = f.lastModified();
-        sKeptSize = f.length();
+        sKeptTime = time;
+        sKeptSize = size;
         sKeptOwn = own;
-        sKept = sKeptTime == 0 ? null : new LinkedHashMap<>(m);
+        sKept = time == 0 ? null : new LinkedHashMap<>(m);
     }
 
     // `name = value` per line; blank lines, lines starting with # and lines
@@ -107,14 +113,17 @@ public final class Settings {
     public static boolean write(Context ctx, Map<String, String> m) {
         File f = DataDir.settingsFile(ctx);
         File tmp = new File(f.getPath() + ".tmp");
-        boolean ok = writeTo(tmp, m) && tmp.renameTo(f);
-        if (!ok) {
-            tmp.delete();
-            ok = writeTo(f, m);
+        // the new file's time and size, taken before it is renamed over the old
+        // one: what another process writes right after is then not taken for ours
+        boolean written = writeTo(tmp, m);
+        long time = tmp.lastModified(), size = tmp.length();
+        if (written && tmp.renameTo(f)) {
+            keep(f, time, size, m, true);
+            return true;
         }
-        if (ok) keep(f, m, true);
-        else synchronized (Settings.class) { sKept = null; }
-        return ok;
+        tmp.delete();
+        synchronized (Settings.class) { sKept = null; }  // written in place: read again next time
+        return writeTo(f, m);
     }
 
     static final String HEADER = "# Mareshine settings (the app writes this file; name = value per line)";
