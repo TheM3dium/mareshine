@@ -58,7 +58,7 @@ class LoadDone(gdb.FinishBreakpoint):
     def stop(self):
         p = gdb.parse_and_eval('*(TParamT<%s>*)%d' % (self.ty, self.this))
         v = member(p, 'value', 'mValue')
-        report('prm:' + member(p, 'name', 'mName').string(), int(v) if self.ty != 'float' else fmt(v))
+        report('prm:' + member(p, 'name', 'mName', 'mKeyName').string(), int(v) if self.ty != 'float' else fmt(v))
         return False
 
     def out_of_scope(self):
