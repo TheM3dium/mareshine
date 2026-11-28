@@ -61,6 +61,9 @@ extern "C" int port_dvd_busy(void);
 extern "C" int port_os_thread_list(OSThread** out, int max);
 extern "C" int port_os_irq_work_pending(void);
 extern "C" const char* port_card_dir(void);
+extern "C" size_t port_dtk_state_size(void);
+extern "C" void port_dtk_state_save(void* out);
+extern "C" int port_dtk_state_load(const void* in, size_t size);
 // platform/gx (absent in a build without it)
 extern "C" __attribute__((weak)) void GXPC_MemoryWritten(const void* p, uint32_t n);
 extern "C" __attribute__((weak)) uint8_t* GXPC_SaveStateThumbnail(size_t* size);
@@ -729,19 +732,23 @@ void port_savestate_hint(PortSaveStateHint* out)
 }
 
 extern "C" void port_irq_check(void);
+extern "C" int port_audio_dsp_busy(void);
+extern "C" void port_audio_dsp_settle(void);
 extern "C" int port_thp_video_decode_busy(void);
 extern "C" void port_thp_video_decode_settle(void);
 // Disc reads, interrupt work, or work on the port's own threads still under
-// way. A movie's frame decoding on its host thread (platform/thp/
-// thp_decode.cpp) ends in a moment, so it is waited for and its interrupt
-// runs. From chasem-dev/sms-pc-port b136bd3, without its DSP mixer thread.
+// way. The DSP's subframes (platform/audio/dsp_hle.cpp) and a movie's frame
+// (platform/thp/thp_decode.cpp) end in a moment, so those are waited for:
+// their interrupts run, and JAudio's audio thread may send the next subframe
+// of its frame (a frame has a handful). From chasem-dev/sms-pc-port b136bd3.
 static bool game_busy()
 {
-	for (int i = 0; i < 32 && port_thp_video_decode_busy(); i++) {
+	for (int i = 0; i < 32 && (port_audio_dsp_busy() || port_thp_video_decode_busy()); i++) {
+		port_audio_dsp_settle();
 		port_thp_video_decode_settle();
 		port_irq_check();
 	}
-	return port_dvd_busy() || port_os_irq_work_pending() || port_thp_video_decode_busy();
+	return port_dvd_busy() || port_os_irq_work_pending() || port_audio_dsp_busy() || port_thp_video_decode_busy();
 }
 
 int port_savestate_save(const PortSaveStatePortable* portable)
@@ -789,6 +796,10 @@ int port_savestate_save(const PortSaveStatePortable* portable)
 			const u8* b = (const u8*)(range_base() + (uintptr_t)kRanges.ranges[i][1]);
 			job->globals.insert(job->globals.end(), a, b);
 		}
+		// the streamed music (Eclipse's), which plays outside game memory
+		std::vector<uint8_t> dtk(port_dtk_state_size());
+		port_dtk_state_save(dtk.data());
+		job->small.push_back(savestate::make_chunk("DTKS", dtk.data(), dtk.size(), false));
 	}
 	port_log("[savestate] saving %s (%s)\n", job->path.c_str(), exact ? "exact" : "position only");
 	write_in_background(job);
@@ -866,6 +877,14 @@ int port_savestate_load_exact(const char* path, PortSaveStatePortable* portable,
 		port_log("[savestate] %s: damaged; loading the position only\n", path);
 		return 0;
 	}
+	// the streamed music as it was (none in states saved before it was kept)
+	std::vector<uint8_t> dtk;
+	const Chunk* d = savestate::find_chunk(chunks, "DTKS");
+	if (d && d->rawSize == port_dtk_state_size()) {
+		dtk.resize(d->rawSize);
+		if (!savestate::chunk_data(*d, dtk.data(), dtk.size()))
+			dtk.clear();
+	}
 	chunks.clear();
 
 	OSThread* list[64];
@@ -890,6 +909,10 @@ int port_savestate_load_exact(const char* path, PortSaveStatePortable* portable,
 	}
 	for (int i = 0; i < n; i++)
 		*list[i] = keep[i];
+	// The music stream (platform/audio/dtk.cpp) as the restored memory knows it:
+	// what plays, how far, paused or not.
+	if (!dtk.empty())
+		port_dtk_state_load(dtk.data(), dtk.size());
 	// Textures and copies decoded from game memory are checked again.
 	if (GXPC_MemoryWritten)
 		GXPC_MemoryWritten(port_mem1_base, port_mem1_size);

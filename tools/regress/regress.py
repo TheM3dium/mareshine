@@ -91,6 +91,14 @@ RUNS = {
                             env={'SMS_AUTOPRESS': ECL_WARP_AP, 'SMS_WARP': '72,0', 'SMS_AUDIO': '1'},
                             card='ecl-firstboot', shots=[7800], timeout=1500,
                             desc="the Fire Petey run with audio: the stage's streamed song, first 88 s of SMS_AUDIO_WAV"),
+    # A save state with the stage's streamed song playing, loaded from the
+    # pause menu (which pauses the stream): the song must play on after the
+    # load. Its WAV past the hashed 88 s shows it (kept with --keep).
+    'ecl-state-music': dict(game='eclipse', kind='audio',
+                            env={'SMS_AUTOPRESS': ECL_WARP_AP + ',SAVE_STATE@8000+8,START@8300+8,LOAD_STATE@8700+8',
+                                 'SMS_WARP': '72,0', 'SMS_AUDIO': '1'},
+                            card='ecl-firstboot', shots=[7900, 8600, 9400], timeout=1800,
+                            desc='Fire Petey: save a state, pause, load it; the streamed song plays on'),
     # Luigi and Piantissimo, whom only a save that has unlocked them can
     # pick: tools/regress/character.py (gdb) sets the character as the
     # Tutorial loads and reports the moveset's better_movement.prm values and

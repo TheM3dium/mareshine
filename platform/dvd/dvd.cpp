@@ -1054,35 +1054,47 @@ extern "C" void port_dtk_cancel(void);
 extern "C" u32 port_dtk_play_addr(void);
 extern "C" int port_dtk_active(void);
 
-extern "C" BOOL DVDPrepareStreamAsync(DVDFileInfo* fi, u32 length, u32 offset, DVDCallback cb)
+// A song's file, whole (empty pointer: no such file). Read on the game's
+// thread (4 to 9 MB in Super Mario Eclipse) and kept: a song that loops is
+// prepared again each time round, and reading it anew stalled the game for as
+// long as the storage took (53 ms cold on a POCO X3, 10 ms from the system's
+// cache). Also for a save state load, which puts back the stream it saved
+// (platform/audio/dtk.cpp).
+std::shared_ptr<const std::vector<u8>> port_dvd_stream_file(u32 entry)
 {
-	// The song's file is read whole, on the game's thread (4 to 9 MB in Super
-	// Mario Eclipse), and kept: a song that loops is prepared again each time
-	// round, and reading it anew stalled the game for as long as the storage
-	// took (53 ms cold on a POCO X3, 10 ms from the system's cache).
 	static std::shared_ptr<const std::vector<u8>> s_song;
 	static u32 s_song_entry = ~0u;
+	if (entry >= g_fst.size() || g_fst[entry].dir)
+		return nullptr;
+	if (s_song_entry != entry || !s_song) {
+		s_song.reset(); // one song at a time
+		auto whole = std::make_shared<std::vector<u8>>(g_fst[entry].length);
+		DVDFileInfo tmp;
+		memset(&tmp, 0, sizeof tmp);
+		tmp.startAddr = entry;
+		tmp.length    = g_fst[entry].length;
+		struct timespec t0, t1;
+		clock_gettime(CLOCK_MONOTONIC, &t0);
+		s32 n = do_read_raw(&tmp, whole->data(), (s32)whole->size(), 0);
+		clock_gettime(CLOCK_MONOTONIC, &t1);
+		double ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+		if (ms >= 8.0)
+			port_log("[dvd] music stream: %.1f MB read in %.0f ms on the game thread\n", whole->size() / 1048576.0,
+			         ms);
+		whole->resize(n > 0 ? (size_t)n : 0);
+		s_song       = whole;
+		s_song_entry = entry;
+	}
+	return s_song;
+}
+
+extern "C" BOOL DVDPrepareStreamAsync(DVDFileInfo* fi, u32 length, u32 offset, DVDCallback cb)
+{
 	u32 entry = fi->startAddr;
 	size_t start = 0, size = 0;
 	std::shared_ptr<const std::vector<u8>> file;
 	if (entry < g_fst.size() && !g_fst[entry].dir && offset < g_fst[entry].length) {
-		if (s_song_entry != entry || !s_song) {
-			s_song.reset(); // one song at a time
-			auto whole = std::make_shared<std::vector<u8>>(g_fst[entry].length);
-			DVDFileInfo tmp = *fi;
-			struct timespec t0, t1;
-			clock_gettime(CLOCK_MONOTONIC, &t0);
-			s32 n = do_read_raw(&tmp, whole->data(), (s32)whole->size(), 0);
-			clock_gettime(CLOCK_MONOTONIC, &t1);
-			double ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
-			if (ms >= 8.0)
-				port_log("[dvd] music stream: %.1f MB read in %.0f ms on the game thread\n",
-				         whole->size() / 1048576.0, ms);
-			whole->resize(n > 0 ? (size_t)n : 0);
-			s_song       = whole;
-			s_song_entry = entry;
-		}
-		file  = s_song;
+		file  = port_dvd_stream_file(entry);
 		start = offset;
 		size  = g_fst[entry].length - offset;
 		if (length && length < size)
