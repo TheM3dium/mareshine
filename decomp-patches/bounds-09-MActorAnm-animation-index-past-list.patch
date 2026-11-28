@@ -1,0 +1,24 @@
+Reason: The NPC animation tables (NpcInitAnmData.cpp) name animations by their place in the character's sorted file list, and a mod's character can have fewer files: Tropical Freeze's Toadsworth in Delfino Plaza has 15 .bck files, and his wet animation is number 16. MActorAnmBck::setAnmFromIndex then read past the list and crashed on what it found there when he was sprayed (TBaseNPC::npcWetIn, report 9db11e17). Such an index is skipped now and the current animation plays on. Sources only, so the plugins' game build stays.
+--- a/src/M3DUtil/MActorAnm.cpp
++++ b/src/M3DUtil/MActorAnm.cpp
+@@ -1,4 +1,5 @@
+ #include <M3DUtil/MActorAnm.hpp>
++#include <dolphin/os.h>
+ #include <M3DUtil/MActorData.hpp>
+ #include <M3DUtil/MotionBlendCtrl.hpp>
+ #include <M3DUtil/M3UJoint.hpp>
+@@ -123,6 +124,14 @@
+ 
+ void MActorAnmBck::setAnmFromIndex(int param_1, u16*)
+ {
++	// port: a character with fewer animations than the game's tables expect
++	// (a mod's): retail reads past the list, the current one plays on here
++	if (param_1 >= getData()->getAnmNum()) {
++		OSReport("[port] animation %d of %d is not there, skipped\n", param_1,
++		         getData()->getAnmNum());
++		return;
++	}
++
+ 	if (getMtxCalcType() == MACTOR_MTX_CALC_MOTION_BLEND && unk0 != -1)
+ 		unk34->keepCurAnm(getData()->getAnmPtr(unk0), unk4.getFrame());
+ 
