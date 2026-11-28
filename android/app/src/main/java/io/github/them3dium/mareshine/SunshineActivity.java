@@ -57,6 +57,11 @@ public class SunshineActivity extends SDLActivity {
     private String discPath() {
         Mods.Mod mod = Mods.activeGame(this);
         if (mod != null && mod.image() != null) return mod.image().getAbsolutePath();
+        return ownDiscPath();
+    }
+
+    // The player's own Super Mario Sunshine disc image, whatever mod is on.
+    private String ownDiscPath() {
         Intent start = getIntent();
         String picked = start != null ? start.getStringExtra(EXTRA_DISC) : null;
         if (picked != null && !picked.trim().isEmpty()) return picked.trim();
@@ -102,6 +107,15 @@ public class SunshineActivity extends SDLActivity {
             if (image != null && image.gameFiles()) {
                 nativeSetenv("SMS_GAME_MOD", image.dir.getAbsolutePath());
                 if (image.discId.length() == 6) nativeSetenv("SMS_DISC_ID", image.discId);
+            }
+            // Super Mario Eclipse plays the movies it kept from Sunshine from the
+            // player's own disc, at Sunshine's quality (platform/dvd/dvd.cpp);
+            // eclipse_sunshine_movies in settings.txt names another disc, or 0 for none
+            if (image != null && image.image() != null
+                    && !Settings.read(this).containsKey("SMS_ECLIPSE_SUNSHINE_MOVIES")
+                    && !Settings.read(this).containsKey("eclipse_sunshine_movies")) {
+                String own = ownDiscPath();
+                if (own != null) nativeSetenv("SMS_ECLIPSE_SUNSHINE_MOVIES", own);
             }
             String modHd = image != null ? ModLanguage.hd(image) : ModLanguage.HD_DEFAULT;
             if (!modHd.equals(ModLanguage.HD_DEFAULT)) hd = false;
