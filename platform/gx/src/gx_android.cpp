@@ -313,6 +313,20 @@ void install(void* (*getProc)(const char*)) {
     // menu (reports 2418eaf1, 3aea1ff5). Lines stay one pixel wide there.
     const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
     if (geometryExtension && renderer && strstr(renderer, "Adreno")) geometryExtension = nullptr;
+    // The PowerVR D-Series driver of the Pixel 10 phones (Tensor G5, DXT-48-1536,
+    // build 25.3) crashes inside glDrawElementsBaseVertex, with a different
+    // wild address each time, in the first draws of a stage (reports 86aa3ffc,
+    // 41161bf8, ca9521ce, 222af502, 8d9f3f79). Which of its paths is at fault
+    // is not known, as there is no such phone to test on, so it gets all the
+    // conservative ones: plain glDrawElements with rebased indices, no
+    // geometry shaders, and no persistently mapped vertex stream. Through
+    // ANGLE that driver is not involved.
+    const bool powerVR = renderer && strstr(renderer, "PowerVR") && !strstr(renderer, "ANGLE");
+    if (powerVR) {
+        drawBase = rebaseDraw;
+        geometryExtension = nullptr;
+        logmsg("Android GLES: PowerVR driver, base vertex rebased indices, no geometry shaders, no buffer storage");
+    }
     gx::gl::gx_glEnable = enableAdapter; gx::gl::gx_glDisable = disableAdapter;
     gx::gl::gx_glGetIntegerv = integerAdapter; gx::gl::gx_glUseProgram = programAdapter;
     gx::gl::gx_glDeleteProgram = deleteProgramAdapter; gx::gl::gx_glLinkProgram = linkProgramAdapter;
@@ -326,7 +340,7 @@ void install(void* (*getProc)(const char*)) {
     gx::gl::gx_glDrawElementsBaseVertex = drawAdapter;
     gx::gl::gx_glBeginQuery = beginAdapter; gx::gl::gx_glEndQuery = endAdapter;
     gx::gl::gx_glGetQueryObjectuiv = queryAdapter; gx::gl::gx_glDeleteQueries = deleteAdapter;
-    if (drawBase == rebaseDraw || !has("GL_EXT_buffer_storage")) gx::gl::gx_glBufferStorage = nullptr;
+    if (powerVR || drawBase == rebaseDraw || !has("GL_EXT_buffer_storage")) gx::gl::gx_glBufferStorage = nullptr;
     else gx::gl::gx_glBufferStorage = entry<PFNGLBUFFERSTORAGEPROC>("glBufferStorageEXT");
     logmsg("Android GLES: clip distances %s, depth clamp %s, geometry shaders %s", clipDistance ? "yes" : "no",
            depthClamp ? "yes" : "no", geometryExtension ? "yes" : "no");
