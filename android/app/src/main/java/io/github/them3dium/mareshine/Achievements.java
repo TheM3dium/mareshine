@@ -56,9 +56,11 @@ final class Achievements {
      */
     static boolean cheatsOn(Context c) {
         java.util.Map<String, String> s = Settings.read(c);
-        for (String k : new String[] {"SMS_CHEAT_GOD_MODE", "SMS_CHEAT_INFINITE_LIVES", "SMS_CHEAT_INFINITE_FLUDD", "SMS_CHEAT_MOON_JUMP"})
+        for (String k : new String[] {"SMS_CHEAT_GOD_MODE", "SMS_CHEAT_INFINITE_LIVES", "SMS_CHEAT_INFINITE_FLUDD", "SMS_CHEAT_MOON_JUMP",
+                "SMS_CHEAT_INFINITE_AIR"})
             if ("1".equals(s.get(k))) return true;
-        for (String k : new String[] {"SMS_CHEAT_MOVEMENT_SPEED", "SMS_CHEAT_JUMP_HEIGHT", "SMS_CHEAT_COIN_MULTIPLIER"}) {
+        for (String k : new String[] {"SMS_CHEAT_MOVEMENT_SPEED", "SMS_CHEAT_JUMP_HEIGHT", "SMS_CHEAT_COIN_MULTIPLIER",
+                "SMS_CHEAT_LOW_GRAVITY"}) {
             String v = s.get(k);
             if (v != null && !v.trim().isEmpty() && !"1".equals(v.trim())) return true;
         }
