@@ -179,6 +179,13 @@ public class ModsActivity extends AppActivity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundResource(R.drawable.dl_panel);
+        // the winter event: the window's border glows with the music, as in
+        // Settings (not over the game)
+        if (!mInGame && Winter.lights(Settings.read(this))) {
+            panel.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+                getDrawable(R.drawable.dl_panel), MusicGlowDrawable.border(getResources(), 12)}));
+            root.setForeground(MusicGlowDrawable.around(getResources(), 12, 16, 12));
+        }
         panel.setPadding(dp(28), dp(10), dp(28), dp(12));
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);

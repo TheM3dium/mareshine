@@ -58,9 +58,15 @@ public class ModPageActivity extends AppActivity {
 
     @Override protected boolean keepClearOfSystemUi() { return false; }
 
+    // a menu screen like the list it opens from: its music goes on
+    @Override protected boolean playsMenuMusic() { return true; }
+
     static void start(android.app.Activity from, String id, String page, int request) {
         from.startActivityForResult(new Intent(from, ModPageActivity.class).putExtra(EXTRA_ID, id)
-            .putExtra(EXTRA_PAGE, page), request);
+            .putExtra(EXTRA_PAGE, page)
+            // opened over the game (the quick menu's list): no menu music there
+            .putExtra(ModsActivity.EXTRA_IN_GAME, from.getIntent() != null
+                && from.getIntent().getBooleanExtra(ModsActivity.EXTRA_IN_GAME, false)), request);
     }
 
     @Override

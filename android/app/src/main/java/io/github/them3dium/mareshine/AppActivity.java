@@ -33,22 +33,22 @@ public class AppActivity extends Activity {
     protected void onResume() {
         super.onResume();
         MenuKeys.load(this);
-        if (mWinter) {
-            Winter.screenShown(this);
-            updateSnow();
-        }
+        if (mMenuMusic) Winter.screenShown(this);
+        if (mWinter) updateSnow();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (mWinter) Winter.screenHidden();
+        if (mMenuMusic) Winter.screenHidden();
     }
 
     // The winter event (Winter): snow over the whole screen, music while a
     // menu screen is in front. Not on screens over the game, nor on one that
     // shows the game's screen itself (keepClearOfSystemUi false).
     private boolean mWinter;
+    // the music alone also plays on a menu screen that covers the whole display
+    private boolean mMenuMusic;
     private SnowView mSnow;
 
     // a swipe is a gust of wind for the snow (it takes nothing from the screen's views)
@@ -172,10 +172,14 @@ public class AppActivity extends Activity {
     // editor, which shows the game's screen)
     protected boolean keepClearOfSystemUi() { return true; }
 
+    // whether the menu's music goes on while this screen is in front
+    protected boolean playsMenuMusic() { return keepClearOfSystemUi(); }
+
     @Override
     protected void onPostCreate(android.os.Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
         mWinter = keepClearOfSystemUi() && Winter.shownOn(this);
+        mMenuMusic = playsMenuMusic() && Winter.shownOn(this);
         View content = findViewById(android.R.id.content);
         if (content != null && keepClearOfSystemUi()) {
             // the screen's background goes on under the cutout and the bars
