@@ -1,0 +1,33 @@
+Reason: The goop map is computed on the GPU: each frame the game draws a layer's I8 map with FLUDD's clean stamps, the goop stamps (pollute, down_osen, the Gatekeeper's and Shadow Mario's stamp models) and the layer's height map, and copies the result back into the map it reads. A texture pack that repaints those textures (Super Mario Eclipse's HD pack replaces clean.bti, pollute.bti, down_osen.bti and the Airstrip's and Delfino Plaza's height maps) changes what the game computes: FLUDD's water stopped cleaning most goop. Draw these passes with the game's own textures, so packs only change how goop looks. From chasem-dev's PC port (5eed476), around this tree's native-size goop pass (port-11).
+--- a/src/Map/PollutionManager.cpp
++++ b/src/Map/PollutionManager.cpp
+@@ -101,13 +101,19 @@
+ 
+ void TPollutionManager::draw() { }
+ 
++#ifdef TARGET_PC
++extern "C" void GXPC_SetRawTextures(int on);
++#endif
++
+ void TPollutionManager::perform(u32 cue, JDrama::TGraphics* graphics)
+ {
+ 	if (cue & CUE_UNK1000000) {
+ #ifdef TARGET_PC
+ 		// port: the goop pass at the GameCube's own size (GXPC_NativeEfbBegin)
+ 		GXPC_NativeEfbBegin();
++		GXPC_SetRawTextures(1);
+ 		getCounterObj().countObjDegree();
++		GXPC_SetRawTextures(0);
+ 		GXPC_NativeEfbEnd();
+ #else
+ 		getCounterObj().countObjDegree();
+@@ -119,7 +125,9 @@
+ 
+ #ifdef TARGET_PC
+ 		GXPC_NativeEfbBegin();
++		GXPC_SetRawTextures(1);
+ 		getCounterLayer().countTexDegree(layer);
++		GXPC_SetRawTextures(0);
+ 		GXPC_NativeEfbEnd();
+ #else
+ 		getCounterLayer().countTexDegree(layer);

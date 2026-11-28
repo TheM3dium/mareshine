@@ -574,6 +574,8 @@ static GLuint promptTexture(int glyph, int map, uint32_t w, uint32_t h) {
     return t;
 }
 
+static bool s_rawTextures = false;  // GXPC_SetRawTextures
+
 unsigned bindTextureMap(int map, float* outW, float* outH) {
     drainDeletedCopies();
     uint32_t mode0 = g.bp[bpTexReg(BP_TX_MODE0, map)];
@@ -706,6 +708,10 @@ unsigned bindTextureMap(int map, float* outW, float* outH) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, GLint(levels - 1));
     }
     if (upload) e.prompt = promptGlyph(ptr, fmt, w, h);
+    if (s_rawTextures) {  // the game's own image (GXPC_SetRawTextures)
+        glcBindSampler(map, samplerFor(mode0, mode1, levels, -1, e.arbitraryMips));
+        return e.tex;
+    }
     if (e.prompt >= 0) {  // a button picture, drawn as the button prompt in use
         if (GLuint t = promptTexture(e.prompt, map, w, h)) {
             glcBindTexture(map, t);
@@ -726,3 +732,10 @@ unsigned bindTextureMap(int map, float* outW, float* outH) {
 }
 
 }  // namespace gx
+
+// From chasem-dev's PC port (5eed476).
+extern "C" void GXPC_SetRawTextures(int on) {
+    if (gx::s_rawTextures == (on != 0)) return;
+    gx::flushBatch();  // what was queued binds its textures as it was drawn
+    gx::s_rawTextures = on != 0;
+}
