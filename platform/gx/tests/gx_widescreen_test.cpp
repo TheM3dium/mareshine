@@ -68,16 +68,58 @@ static void clear() {
     GXSetScissor(0,0,640,480); quad(0,0,640,480,0,0,0); GXFlush();
 }
 
+// The water's mirror view (Bianco Hills, Delfino Plaza): a pass draws
+// into the EFB's top-left corner, its geometry reaching past the viewport
+// to the scissor, and a copy with a clear takes it. What the clear leaves
+// of it keeps the pass's depth, and the sky drawn after it fails the depth
+// test there: a line at the pass's edge at fractional resolutions. (From
+// chasem-dev's PC port, gx_selftest's mirrorPassLeft.)
+static void mirrorPass() {
+    clear();
+    GXSetZMode(GX_TRUE, GX_ALWAYS, GX_TRUE);
+    quad(-200, 0, 840, 480, 0, 255, 0, false, -0.5f);  // the frame before it
+    enum { W = 256, H = 64 };
+    GXSetViewport(0, 0, W, H, 0, 1); GXSetScissor(0, 0, W, H);
+    Mtx44 m{};
+    m[0][0] = 2.0f / W; m[0][3] = -1; m[1][1] = -2.0f / H; m[1][3] = 1;
+    m[2][2] = -0.1f; m[2][3] = -1; m[3][3] = 1;
+    GXSetProjection(m, GX_ORTHOGRAPHIC);
+    quad(-16, -16, W + 16, H + 16, 255, 0, 0);  // past the viewport, to the scissor
+    static u8 copy[W * H * 4] __attribute__((aligned(32)));
+    const GXColor blue = {0, 0, 255, 255};
+    GXSetCopyClear(blue, 0xFFFFFF);
+    GXSetTexCopySrc(0, 0, W, H); GXSetTexCopyDst(W, H, GX_TF_RGBA8, GX_FALSE);
+    GXCopyTex(copy, GX_TRUE); GXPixModeSync();
+    int w2, h2; GXPC_ReadEFB(nullptr, &w2, &h2);
+    std::vector<uint8_t> px(size_t(w2) * h2 * 4);
+    GXPC_ReadEFB(px.data(), &w2, &h2);
+    int left = 0, kept = 0;
+    for (int i = 0; i < w2 * h2; i++) {
+        const uint8_t* q = &px[size_t(i) * 4];
+        left += q[0] > 128 && q[1] < 128 && q[2] < 128;
+        kept += q[0] < 128 && q[1] > 128 && q[2] < 128;
+    }
+    const bool ok = left == 0 && kept > 0;
+    printf("%s mirror pass cleared: %d of its pixels left, %d around it kept\n", ok ? "PASS" : "FAIL", left, kept);
+    ++checks; if (!ok) ++failures;
+    GXSetViewport(0, 0, 640, 480, 0, 1); GXSetScissor(0, 0, 640, 480);
+    GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) scale = float(atof(argv[1]));
     setenv("SMS_GX_SYNC_READS", "1", 1); setenv("SMS_WIDESCREEN_HUD", "edges", 1);
-    GXPC_SetWidescreen(4.0f/3); GXPC_SetHeadless(1); GXPC_SetAutoPresent(0);
+    GXPC_SetWidescreen(argc > 2 ? float(atof(argv[2])) : 4.0f/3); GXPC_SetHeadless(1); GXPC_SetAutoPresent(0);
     if (!GXPC_InitAuto(scale)) return 77;
     static u8 memory[8 << 20] __attribute__((aligned(32)));
     static u8 fifo[256 * 1024];
     GXPC_SetMemoryWindow(memory, sizeof memory); GXInit(fifo, sizeof fifo);
     GXSetViewport(0,0,640,480,0,1); GXSetPixelFmt(GX_PF_RGBA6_Z24, GX_ZC_LINEAR);
     int w,h; GXPC_ReadEFB(nullptr,&w,&h);
+    if (argc > 2) {  // gx_widescreen_test <scale> <width over 4:3>: the mirror pass alone, at any size
+        mirrorPass();
+        GXPC_Shutdown(); return failures ? 1 : 0;
+    }
     if (w != int(854*scale) || h != int(528*scale)) return 1;
     clear();
     quad(0,0,640,480,0,255,0);
@@ -145,6 +187,7 @@ int main(int argc, char** argv) {
     pixel("mixed stream/arena bounds stretch right half",840,60,0,0,255);
     pixel("mixed stream/arena split stays left of centre",410,60,0,255,0);
     pixel("mixed stream/arena split stays right of centre",440,60,0,0,255);
+    mirrorPass();
     if (glGetError() != GL_NO_ERROR) ++failures;
     printf("Widescreen %.0fx: %d pixel checks, %d failures\n", scale, checks, failures);
     GXPC_Shutdown(); return failures ? 1 : 0;
