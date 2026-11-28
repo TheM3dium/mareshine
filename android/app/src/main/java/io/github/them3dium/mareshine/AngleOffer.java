@@ -11,9 +11,9 @@ import java.io.File;
 // The ANGLE option (settings.txt SMS_ANGLE): the game's graphics on Vulkan,
 // through the ANGLE that Android 15 and later carry in /system/lib64
 // (platform/gx/src/gx_platform.cpp copies it into the app's storage and loads
-// it). An alpha: offered once after a crash or freeze on a Mali GPU, whose
-// GLES drivers give the most trouble, and switched off again by itself when
-// the game had a problem with it on.
+// it). An alpha: offered once after a crash or freeze on a Mali or PowerVR
+// GPU, whose GLES drivers give the most trouble, and switched off again by
+// itself when the game had a problem with it on.
 final class AngleOffer {
     private static final String PREFS = "angle_offer";
     private static final String SEEN = "problem_seen";  // the newest crash or freeze already looked at
@@ -31,7 +31,7 @@ final class AngleOffer {
 
     // After the launcher has shown what went wrong: a crash or freeze report
     // newer than the last one looked at, then either ANGLE is switched off
-    // (it was on) or it is offered (a Mali GPU, ANGLE there, not refused).
+    // (it was on) or it is offered (a Mali or PowerVR GPU, ANGLE there, not refused).
     static void afterProblem(Activity a) {
         SharedPreferences p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         File dir = CrashLog.dir(a);
@@ -52,11 +52,16 @@ final class AngleOffer {
                 .show();
             return;
         }
-        if (on(a) || p.getBoolean(NEVER, false) || !available() || !log.contains("renderer Mali")) return;
+        boolean mali = log.contains("renderer Mali"), powerVR = log.contains("renderer PowerVR");
+        if (on(a) || p.getBoolean(NEVER, false) || !available() || !(mali || powerVR)) return;
         new DlDialog(a).setTitle(t("Try ANGLE?"))
-            .setMessage(t("Your device has a Mali GPU. Mareshine can draw the game through ANGLE (Vulkan) instead of "
-                + "its own graphics driver. This is an alpha option, only briefly tested so far: it may run better, the same or worse. "
-                + "You can switch it off any time under Settings, Video, Graphics driver."))
+            .setMessage(mali
+                ? t("Your device has a Mali GPU. Mareshine can draw the game through ANGLE (Vulkan) instead of "
+                    + "its own graphics driver. This is an alpha option, only briefly tested so far: it may run better, the same or worse. "
+                    + "You can switch it off any time under Settings, Video, Graphics driver.")
+                : t("Your device has a PowerVR GPU. Mareshine can draw the game through ANGLE (Vulkan) instead of "
+                    + "its own graphics driver. This is an alpha option, only briefly tested so far: it may run better, the same or worse. "
+                    + "You can switch it off any time under Settings, Video, Graphics driver."))
             .setNegativeButton(t("Don't ask again"), (d, w) -> p.edit().putBoolean(NEVER, true).apply())
             .setNeutralButton(t("Not now"), null)
             .setPositiveButton(t("Try it"), (d, w) -> Settings.put(a, "SMS_ANGLE", "1"))
