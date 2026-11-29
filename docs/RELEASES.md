@@ -36,9 +36,11 @@ That is why the stable version a beta goes back to has a versionCode far above t
 | 2.1.6 | 1020 |
 | test builds after 2.1.6, and of 2.2.0 | 1021 to 1099 |
 | 2.2.0 | 1100 |
+| test builds of 2.2.1 | 1101 to 1199 |
+| 2.2.1 | 1200 |
 
-From 2.2.0 on a release takes the next full hundred (2.2.0 = 1100, the one after it 1200, hotfixes too), and test builds the numbers in between (1101 to 1199 after 2.2.0), so a test build never takes a release's number.
-The next release needs 1200.
+From 2.2.0 on a release takes the next full hundred (2.2.0 = 1100, the one after it 1200, hotfixes too), and test builds the numbers in between (1101 to 1199 after 2.2.0, 1201 to 1299 after 2.2.1), so a test build never takes a release's number.
+The next release needs 1300.
 
 ## Mods' plugins
 
