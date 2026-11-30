@@ -66,6 +66,8 @@ extern "C" __attribute__((weak)) uint8_t* GXPC_SaveStateThumbnail(size_t* size);
 extern "C" __attribute__((weak)) void GXPC_SetSaveStateApi(const PortSaveStateOverlayApi* api);
 extern "C" __attribute__((weak)) int GXPC_InputStyle(void);
 extern "C" __attribute__((weak)) const void* port_button_glyph(int chr);
+// platform/mods/plugins.cpp (absent in a build without plugins): where the started plugins are
+extern "C" __attribute__((weak)) uint64_t sms_plugin_anchor(void);
 // Android: a message for the app to show (savestate_android.cpp)
 extern "C" __attribute__((weak)) void port_savestate_android_message(const char* text, int slot);
 
@@ -87,7 +89,7 @@ using savestate::Chunk;
 // What the build and the moment were (the INFO chunk).
 struct Info {
 	uint8_t fingerprint[32];
-	uint64_t codeAnchor; // where this code is: a build that moves (macOS) cannot load exactly
+	uint64_t codeAnchor; // where this code and the plugins are: a build that moves (macOS) cannot load exactly
 	uint32_t mem1Size, aramSize, globalsSize, rangeCount;
 	int64_t created; // seconds since 1970
 	char game[8];    // the disc's game code and maker (GMSE01)
@@ -184,7 +186,11 @@ Info current_info()
 	memset(&info, 0, sizeof info);
 	for (int i = 0; i < 32; i++)
 		info.fingerprint[i] = kRanges.fingerprint[i];
-	info.codeAnchor = (uint64_t)(uintptr_t)&port_savestate_save;
+	// The game's memory also holds pointers into the started plugins (what they
+	// registered: BetterSMS's settings groups, callbacks), so where those are is
+	// part of the anchor: a state from a run that had a plugin elsewhere, or
+	// from a build that did not note it, is not loaded exactly.
+	info.codeAnchor = (uint64_t)(uintptr_t)&port_savestate_save ^ (sms_plugin_anchor ? sms_plugin_anchor() : 0);
 	info.mem1Size = port_mem1_size;
 	u32 aramSize = 0;
 	u32* alloc   = nullptr;
@@ -472,7 +478,7 @@ bool exact_compatible(const Info& saved, const Info& now, const char** why)
 	else if (memcmp(saved.fingerprint, now.fingerprint, sizeof now.fingerprint))
 		*why = "it was saved by another build of the game";
 	else if (saved.codeAnchor != now.codeAnchor)
-		*why = "the game is loaded at another address this run";
+		*why = "the game or a plugin is loaded at another address this run";
 	else if (saved.mem1Size != now.mem1Size || saved.aramSize != now.aramSize || saved.globalsSize != now.globalsSize)
 		*why = "the game's memory is another size";
 	return !*why;
