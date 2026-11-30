@@ -125,7 +125,20 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** 
     // The library's own span, rounded up to whole MiB; 128 MiB if unreadable.
     size_t bytes = load_span(library);
     bytes = bytes ? (bytes + (1u << 20) - 1) & ~size_t((1u << 20) - 1) : size_t(128) << 20;
-    void* region = reserve_low(bytes);
+    // Plugins (platform/mods/plugins.cpp) get the stretch right after the game,
+    // so they too are at the same addresses whenever the game is: a save
+    // state holds pointers into them (what a plugin registered with the game).
+    // Without room for it the game is placed alone, as before.
+    const size_t pluginBytes = selftest ? 0 : size_t(32) << 20;
+    void* region = reserve_low(bytes + pluginBytes);
+    if (region != MAP_FAILED && pluginBytes) {
+        char where[64];
+        snprintf(where, sizeof where, "%llx,%llx",
+                 (unsigned long long)(reinterpret_cast<uintptr_t>(region) + bytes), (unsigned long long)pluginBytes);
+        setenv("SMS_PLUGIN_REGION", where, 1);
+    } else if (pluginBytes) {
+        region = reserve_low(bytes);
+    }
     if (region == MAP_FAILED) {
         fprintf(stderr, "[android] could not reserve the game's compatibility address range (%zu MiB); mappings below 4 GiB:\n",
                 bytes >> 20);
