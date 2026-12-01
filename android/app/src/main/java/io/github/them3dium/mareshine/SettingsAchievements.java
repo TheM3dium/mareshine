@@ -23,6 +23,7 @@ final class SettingsAchievements extends SettingsSection {
                 int[] n = Achievements.count(Achievements.load(ctx()));
                 return n[0] + " / " + n[1];
             },
-            () -> startActivity(new Intent(ctx(), AchievementsActivity.class))));
+            () -> startActivity(new Intent(ctx(), AchievementsActivity.class)
+                .putExtra(SettingsActivity.EXTRA_IN_GAME, s.mInGame))));  // from the game's settings: as over the game
     }
 }

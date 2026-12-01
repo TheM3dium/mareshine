@@ -208,6 +208,12 @@ final class Winter {
             return;
         }
         if (sScreens == 0) return;
+        // never next to the game's own sound: while the game runs (in front under
+        // one of the menus, or kept in the background) the menus stay silent
+        if (gameRunning(c)) {
+            if (sPlayer != null && sPlayer.isPlaying()) sPlayer.pause();
+            return;
+        }
         if (sPlayer == null && !open()) return;
         if (sUserPaused) {
             if (sPlayer.isPlaying()) sPlayer.pause();
@@ -216,6 +222,14 @@ final class Winter {
         if (!sPlayer.isPlaying()) sPlayer.start();
         float v = gain(musicLevel(s));
         sPlayer.setVolume(v, v);
+    }
+
+    private static boolean gameRunning(Context c) {
+        android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> ps = am == null ? null : am.getRunningAppProcesses();
+        if (ps != null) for (android.app.ActivityManager.RunningAppProcessInfo p : ps)
+            if (p.processName != null && p.processName.endsWith(":game")) return true;
+        return false;
     }
 
     private static boolean open() {

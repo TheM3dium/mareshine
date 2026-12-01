@@ -77,7 +77,8 @@ public class GameMenuActivity extends AppActivity {
         findViewById(R.id.btnSaveStates).setOnClickListener(v ->
             startActivityForResult(new Intent(this, SaveStatesActivity.class), REQUEST_STATES));
         findViewById(R.id.btnAchievements).setOnClickListener(v ->
-            startActivity(new Intent(this, AchievementsActivity.class)));
+            startActivity(new Intent(this, AchievementsActivity.class)
+                .putExtra(SettingsActivity.EXTRA_IN_GAME, true)));  // over the game: no menu music, no snow (Winter.shownOn)
         // only with a sync file (the Wi-Fi sync needs the main menu on both devices)
         View sync = findViewById(R.id.btnSync);
         sync.setVisibility(Sync.configured(this) ? View.VISIBLE : View.GONE);
