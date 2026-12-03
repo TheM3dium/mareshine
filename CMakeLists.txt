@@ -440,6 +440,11 @@ elseif(APPLE)
 else()
   target_link_options(sms PRIVATE -Wl,--defsym=lbl_80004600=0x80004600)
 endif()
+if(ANDROID)
+  # Android 8 fails a printf whose format holds Shift-JIS bytes, which the game
+  # uses for object names: platform/misc/printf_bytes.c stands in.
+  target_link_options(sms PRIVATE -Wl,--wrap=snprintf -Wl,--wrap=sprintf -Wl,--wrap=vsnprintf -Wl,--wrap=vsprintf)
+endif()
 if((SMS_ARCH STREQUAL "64" OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT ANDROID)
   target_compile_options(sms PRIVATE -fno-pie)
   if(NOT APPLE AND NOT WIN32)
