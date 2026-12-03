@@ -128,6 +128,10 @@ public class ModInstallActivity extends AppActivity {
     private void done(boolean ok, String msg) {
         runOnUiThread(() -> {
             tvStatus.setText(msg);
+            if (!ok) {  // a mod's page, readable on the dark panel
+                tvStatus.setLinkTextColor(0xFF8FD3FF);
+                android.text.util.Linkify.addLinks(tvStatus, android.text.util.Linkify.WEB_URLS);
+            }
             btnCancel.setEnabled(true);
             btnCancel.setText(t(ok ? "Done" : "Close"));
             if (ok) {
@@ -169,7 +173,7 @@ public class ModInstallActivity extends AppActivity {
                 + "ZArchiver), then pick the file %s from the unpacked folder here. The result is checked as usual.",
                 r.file, name),
             new String[] {t("Pick unpacked file"), t("Close")},
-            new Runnable[] {() -> Pickers.openFile(this, PICK_PATCH), null}));
+            new Runnable[] {() -> Pickers.openFile(this, PICK_PATCH, Pickers.MOD_DOWNLOADS), null}));
     }
 
     @Override
@@ -226,8 +230,8 @@ public class ModInstallActivity extends AppActivity {
             if (got == null) { done(false, t("Cancelled.")); return; }
             if (!r.md5.equalsIgnoreCase(got)) {
                 if (picked != null) {
-                    done(false, t("This file is not %s %s (MD5 %s). Download it again from its page.", r.name,
-                        r.version, got));
+                    done(false, t("This file is not %s %s (MD5 %s). Only the download from its page works, as it "
+                        + "comes from there:", r.name, r.version, got) + "\n" + r.page);
                     return;
                 }
                 archive.delete();

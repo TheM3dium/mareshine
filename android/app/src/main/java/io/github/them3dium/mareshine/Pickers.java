@@ -16,9 +16,21 @@ final class Pickers {
 
     // A file of any type, opened for reading (onActivityResult gets its Uri)
     static void openFile(Activity a, int request) {
+        openFile(a, request, null);
+    }
+
+    // A mod's download or its unpacked patch (.7z, .zip, .xdelta). Pickers
+    // know an .xdelta, and often a .7z, only as "some file", so that type
+    // stays in; a disc image under a type of its own (.iso) is greyed out.
+    static final String[] MOD_DOWNLOADS = {"application/x-7z-compressed", "application/zip",
+        "application/x-zip-compressed", "application/x-xdelta", "application/vnd.xdelta", "application/octet-stream"};
+
+    // The same, with the types the picker should offer (it may ignore them)
+    static void openFile(Activity a, int request, String[] types) {
         Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         open.addCategory(Intent.CATEGORY_OPENABLE);
         open.setType("*/*");
+        if (types != null) open.putExtra(Intent.EXTRA_MIME_TYPES, types);
         try {
             a.startActivityForResult(open, request);
             return;
@@ -27,6 +39,7 @@ final class Pickers {
         Intent get = new Intent(Intent.ACTION_GET_CONTENT);
         get.addCategory(Intent.CATEGORY_OPENABLE);
         get.setType("*/*");
+        if (types != null) get.putExtra(Intent.EXTRA_MIME_TYPES, types);
         start(a, get, request);
     }
 

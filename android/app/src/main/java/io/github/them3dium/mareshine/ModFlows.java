@@ -96,6 +96,58 @@ final class ModFlows {
         Pickers.openFile(a, request);
     }
 
+    // The mod or translation whose download is being picked: a wrong pick is
+    // answered with its file's name and size (picked).
+    private static Mods.Release sWanted;
+
+    static void pickDownload(Activity a, Mods.Release r) {
+        sWanted = r;
+        Pickers.openFile(a, PICK_TRANSLATION, Pickers.MOD_DOWNLOADS);
+    }
+
+    private static long megabytes(long bytes) { return Math.round(bytes / 1e6); }
+
+    // which file to pick, said before the picker opens
+    private static String fileHint(Mods.Release r) {
+        return "\n\n" + t("The file to pick is called %s (about %d MB). It is not your game disc image.",
+            r.file, megabytes(r.size));
+    }
+
+    // A GameCube disc image: its magic number at 0x1C, a game ID where an
+    // archive has its signature, or a disc image's file name.
+    private static boolean isDiscImage(Activity a, Uri uri, String name) {
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        for (String ext : new String[] {".iso", ".gcm", ".ciso", ".gcz", ".rvz", ".wia", ".nkit"})
+            if (n.endsWith(ext)) return true;
+        byte[] head = new byte[0x20];
+        int got = 0;
+        try (java.io.InputStream in = a.getContentResolver().openInputStream(uri)) {
+            while (in != null && got < head.length) {
+                int k = in.read(head, got, head.length - got);
+                if (k < 0) break;
+                got += k;
+            }
+        } catch (Exception ignored) {
+        }
+        if (got < head.length) return false;
+        if ((head[0x1C] & 0xFF) == 0xC2 && (head[0x1D] & 0xFF) == 0x33 && (head[0x1E] & 0xFF) == 0x9F
+            && (head[0x1F] & 0xFF) == 0x3D) return true;
+        for (int i = 0; i < 6; i++)
+            if (!(head[i] >= 'A' && head[i] <= 'Z') && !(head[i] >= '0' && head[i] <= '9')) return false;
+        return true;
+    }
+
+    // A pick that is no mod download: said at once, with the page and another try
+    private static void wrongPick(AppActivity a, String text) {
+        final Mods.Release w = sWanted;
+        if (w == null || w.page.isEmpty()) {
+            a.choice(t("Not the mod download"), text, new String[] {t("OK")}, new Runnable[] {null});
+            return;
+        }
+        a.choice(t("Not the mod download"), text, new String[] {t("Open download page"), t("Pick downloaded file")},
+            new Runnable[] {() -> openPage(a, w.page), () -> pickDownload(a, w)});
+    }
+
     // Which language: the installed ones are switched to, the others installed
     // (English downloaded, a translation from its page).
     static void languages(AppActivity a) {
@@ -150,9 +202,9 @@ final class ModFlows {
             : "%s is made by %s. Download it from its page (the .7z file, do not unpack it), then pick the "
                 + "downloaded file here. It is made from your own Super Mario Sunshine disc (North American, GMSE01) "
                 + "and needs about %.1f GB.";
-        a.choice(t("Install %s", r.name), t(text, r.name, r.credits, r.imageSize / 1e9),
+        a.choice(t("Install %s", r.name), t(text, r.name, r.credits, r.imageSize / 1e9) + fileHint(r),
             new String[] {t("Open download page"), t("Pick downloaded file")},
-            new Runnable[] {() -> openPage(a, r.page), () -> pick(a, PICK_TRANSLATION)});
+            new Runnable[] {() -> openPage(a, r.page), () -> pickDownload(a, r)});
     }
 
     // A translation: downloaded from its page by the player, then picked
@@ -160,9 +212,9 @@ final class ModFlows {
         a.choice(t("Install %s", EclipseMod.languageName(r)),
             t("The %s translation is made by %s. Download it from its page (the .7z file, do not unpack it), then "
                 + "pick the downloaded file here. It is made from your own disc like the game itself.",
-                EclipseMod.languageName(r), r.credits),
+                EclipseMod.languageName(r), r.credits) + fileHint(r),
             new String[] {t("Open download page"), t("Pick downloaded file")},
-            new Runnable[] {() -> openPage(a, r.page), () -> pick(a, PICK_TRANSLATION)});
+            new Runnable[] {() -> openPage(a, r.page), () -> pickDownload(a, r)});
     }
 
     // the picked file: which translation it is, by its size
@@ -181,12 +233,29 @@ final class ModFlows {
         // or its patch, unpacked by another app (ModInstallActivity.tooLittleMemory)
         Mods.Release r = name.toLowerCase(java.util.Locale.ROOT).endsWith(".xdelta") ? Mods.pickedPatch(name)
             : Mods.pickedOfSize(size);
+        // a wrong pick is said at once, before anything is read through (ModInstallActivity's MD5)
+        final Mods.Release w = sWanted;
+        if (r == null && isDiscImage(a, uri, name)) {
+            wrongPick(a, w != null
+                ? t("This is a game disc image, not the mod download. Download %s (about %d MB) from the mod's page "
+                    + "and pick that file.", w.file, megabytes(w.size))
+                : t("This is a game disc image, not the mod download. Download the mod's file from its page and pick "
+                    + "that one."));
+            return;
+        }
+        if (r == null && w != null && size >= 0) {
+            wrongPick(a, t("This file is not the download for %s: it has %d MB, and %s has %d MB. Only the file from "
+                + "the mod's page works. Download it there and pick it as it is, not unpacked.",
+                w.base.isEmpty() ? w.name : EclipseMod.languageName(w), megabytes(size), w.file, megabytes(w.size)));
+            return;
+        }
         if (r == null) {
             a.choice(t("Not a known file"), t("This file is none of the mods and translations listed. Pick the .7z "
                 + "file as downloaded from its page, not unpacked."), new String[] {t("OK")},
                 new Runnable[] {null});
             return;
         }
+        sWanted = null;
         ModInstallActivity.start(a, r, uri);
     }
 
