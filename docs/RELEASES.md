@@ -39,14 +39,14 @@ That is why the stable version a beta goes back to has a versionCode far above t
 | test builds of 2.2.1 | 1101 to 1199 |
 | 2.2.1 | 1200 |
 | test builds after 2.2.1 | 1201 to 1259 |
-| release candidates of 2.3.0 (rc.1 = 1260 and rc.2 = 1261 were built, not published; rc.3 = 1262 is the first one out, rc.4 = 1263 follows it) | 1260 to 1279 |
+| release candidates of 2.3.0 (rc.1 = 1260 and rc.2 = 1261 were built, not published; rc.3 = 1262 is the first one out, rc.4 = 1263 and rc.5 = 1264 follow it) | 1260 to 1279 |
 | 2.2.2 (2.2.1 again, for going back from a release candidate; not GitHub's latest) | 1280 |
 | test builds of 2.3.0 | 1281 to 1299 |
 | 2.3.0 | 1300 |
-| test builds of 2.3.0 that ran past its number (test devices only: uninstall before installing 2.3.0) | 1301 to 1316 |
+| test builds of 2.3.0 that ran past its number (test devices only: uninstall before installing 2.3.0) | 1301 to 1319 |
 
 From 2.2.0 on a release takes the next full hundred (2.2.0 = 1100, the one after it 1200, hotfixes too), and test builds the numbers in between (1101 to 1199 after 2.2.0, 1201 to 1299 after 2.2.1), so a test build never takes a release's number.
-The next release needs 1300, and test builds after it start at 1317.
+The next release needs 1300, and test builds after it start at 1320.
 
 A release candidate goes to everyone as GitHub's latest release, with a note at the top of its release notes; its version has a suffix (`2.3.0-rc.1`), so it counts as a beta in the app.
 Its **Back to stable version** button needs a stable release above it: 2.2.2, published at the same time but not marked latest, so players on 2.2.1 are offered the release candidate and not 2.2.2.
