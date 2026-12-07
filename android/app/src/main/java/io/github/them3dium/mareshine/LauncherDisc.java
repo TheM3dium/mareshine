@@ -98,8 +98,14 @@ final class LauncherDisc {
         String hash = DiscCheck.cachedSha1(mActivity, mDisc);
         String hashLine = "";
         boolean nothingToTell = false;  // then the message panel stays out of the picture
+        long[] cut = header.ok ? DiscCheck.cutOff(mDisc) : null;
         if (!header.ok) {
             state(t("✕  Disc will not work."), COLOR_BAD);
+        } else if (cut != null) {
+            state(t("⚠  Disc image is cut off."), COLOR_WARN);
+            hashLine = "\n\n" + t("The disc's files reach to %.2f GB, but this file ends at %.2f GB. It was probably not copied "
+                + "or downloaded completely, and the game hangs or crashes where the rest is missing. Copy or dump it again.",
+                cut[0] / 1e9, cut[1] / 1e9);
         } else if (hash == null) {
             state(t("✓  Disc ready."), COLOR_GOOD);
             hashLine = "\n" + (header.plainIso ? t("Hash: not checked yet (checked once when you press PLAY)")

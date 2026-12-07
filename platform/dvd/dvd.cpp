@@ -257,6 +257,13 @@ s32 do_read_raw(DVDFileInfo* fi, void* addr, s32 length, s32 offset)
 	}
 	if (g_disc && !g_fst[entry].mem && !g_fst[entry].from_host) {
 		u32 n = gcdisc_read_file(g_disc, entry, (u32)offset, addr, (u32)length);
+		const u32 there = (u32)offset < g_fst[entry].length ? g_fst[entry].length - (u32)offset : 0;
+		static int s_short;
+		if (n < std::min((u32)length, there) && s_short < 8) {
+			s_short++;
+			port_log("[dvd] short read: %s +0x%x gave 0x%x of 0x%x bytes\n", g_fst[entry].name.c_str(), (unsigned)offset,
+			         (unsigned)n, (unsigned)std::min((u32)length, there));
+		}
 		fi->cb.transferredSize = n;
 		return (s32)n;
 	}
@@ -523,6 +530,21 @@ static bool open_image()
 	}
 	memcpy(&g_disk_id, gcdisc_header(g_disc), sizeof g_disk_id);
 	port_log("[dvd] disc image %s (%s): %u entries\n", gcdisc_game_id(g_disc), img, n);
+	// An image that ends before its files do (a copy that did not finish): the
+	// reads there come back short, and the game hangs or crashes on what it gets.
+	uint64_t end = 0;
+	u32 beyond   = 0;
+	for (u32 i = 1; i < n; i++) {
+		GCDiscEntry e;
+		if (!gcdisc_entry(g_disc, i, &e) || e.is_dir)
+			continue;
+		end = std::max(end, (uint64_t)e.offset + e.size);
+		if ((uint64_t)e.offset + e.size > gcdisc_size(g_disc))
+			beyond++;
+	}
+	if (beyond)
+		port_log("[dvd] the disc image is cut off: its files reach to byte %llu, it ends at %llu (%u files incomplete)\n",
+		         (unsigned long long)end, (unsigned long long)gcdisc_size(g_disc), beyond);
 	return true;
 }
 

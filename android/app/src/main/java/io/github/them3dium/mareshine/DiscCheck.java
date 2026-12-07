@@ -210,6 +210,24 @@ public final class DiscCheck {
         return broken;
     }
 
+    // A plain image that ends before its own files do (a copy or download that
+    // did not finish): {the byte its files reach to, the file's size}. Null when
+    // all of it is there, and for a CISO, whose blocks lie elsewhere.
+    public static long[] cutOff(File iso) {
+        try (RandomAccessFile f = new RandomAccessFile(iso, "r")) {
+            byte[] magic = new byte[4];
+            if (readFully(f, magic) == 4 && magic[0] == 'C' && magic[1] == 'I' && magic[2] == 'S' && magic[3] == 'O')
+                return null;
+        } catch (IOException e) {
+            return null;
+        }
+        java.util.Map<String, long[]> files = readFst(iso);
+        if (files == null) return null;
+        long end = 0;
+        for (long[] file : files.values()) end = Math.max(end, file[0] + file[1]);
+        return end > iso.length() ? new long[] {end, iso.length()} : null;
+    }
+
     // The disc's file table: path -> {offset, size}, or null when it is unreadable.
     private static java.util.Map<String, long[]> readFst(File iso) {
         try (RandomAccessFile f = new RandomAccessFile(iso, "r")) {

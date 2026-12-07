@@ -169,6 +169,8 @@
  "Cannot write to this folder:\n%s\n\nCheck \"All files access\" or choose another folder.": "No se puede escribir en esta carpeta:\n%s\n\nComprueba «Acceso a todos los archivos» o elige otra carpeta.",
  "Data folder:\n%s": "Carpeta de datos:\n%s",
  "✕  Disc will not work.": "✕  El disco no funcionará.",
+ "⚠  Disc image is cut off.": "⚠  La imagen del disco está cortada.",
+ "The disc's files reach to %.2f GB, but this file ends at %.2f GB. It was probably not copied or downloaded completely, and the game hangs or crashes where the rest is missing. Copy or dump it again.": "Los archivos del disco llegan hasta %.2f GB, pero este archivo termina en %.2f GB. Probablemente no se copió o descargó por completo, y el juego se cuelga o se cierra donde falta el resto. Cópiala o vuelve a volcarla.",
  "✓  Disc ready.": "✓  Disco listo.",
  "Hash: not checked yet (checked once when you press PLAY)": "Hash: aún sin comprobar (se comprueba una vez al pulsar JUGAR)",
  "Hash: cannot be compared for this format (only plain 1:1 ISO dumps)": "Hash: no se puede comparar en este formato (solo volcados ISO 1:1)",
