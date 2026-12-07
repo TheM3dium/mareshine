@@ -1136,6 +1136,12 @@ static void openPad(int index) {
         if (SDL_GameController* pad = SDL_GameControllerOpen(index)) {
             s_pads.push_back(pad);
             if (s_rumblePad < 0) s_rumblePad = id;
+            // what a report needs to tell why a button or trigger does nothing
+            SDL_Joystick* raw = SDL_GameControllerGetJoystick(pad); char* mapping = SDL_GameControllerMapping(pad);
+            logmsg("controller %04x:%04x \"%s\": %d axes, %d buttons, %d hats, mapping %s", SDL_GameControllerGetVendor(pad),
+                SDL_GameControllerGetProduct(pad), SDL_GameControllerName(pad) ? SDL_GameControllerName(pad) : "?",
+                SDL_JoystickNumAxes(raw), SDL_JoystickNumButtons(raw), SDL_JoystickNumHats(raw), mapping ? mapping : "none");
+            SDL_free(mapping);
         }
     }
 }

@@ -352,8 +352,10 @@ void stop_rumble_at_exit()
 	gc_adapter_flush_rumble();
 }
 
+void release_app_triggers();
 void release_all()
 {
+	release_app_triggers();
 	memset(g_key, 0, sizeof g_key);
 	memset(g_axis, 0, sizeof g_axis);
 	memset(g_cbtn, 0, sizeof g_cbtn);
@@ -549,8 +551,65 @@ void on_event(const union SDL_Event* ev)
 	}
 }
 
+// Android: the triggers as the app reads them from the controller's own events
+// (SunshineActivity), beside SDL's two controller axes. SDL's mapping for an
+// Android controller knows a trigger only as its fifth or sixth axis: L2/R2
+// sent as keys (a handheld's triggers set to digital, rear buttons assigned to
+// L2/R2) never reach it, and an axis in another place does not either, while
+// the app's assignment screen takes both.
+std::atomic<int> g_appTrigger[2];        // 0..255 from LTRIGGER/BRAKE, RTRIGGER/GAS
+std::atomic<int64_t> g_appTriggerKey[2]; // when the L2/R2 key went down (ms), 0 = up
+
+int64_t trigger_ms()
+{
+	timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+// Once per trigger and source, so a report shows what the controller sends.
+void trigger_seen(int side, int source)
+{
+	static std::atomic<bool> s_seen[2][3];
+	static const char* const kSource[3] = { "SDL's controller axis", "the controller's own axis", "the L2/R2 key" };
+	if (!s_seen[side][source].exchange(true))
+		port_log("[pad] trigger %c: %s\n", side ? 'R' : 'L', kSource[source]);
+}
+
+// A trigger's travel that counts as all the way, of 255: some triggers stop a
+// little short of their range, and the click needs the end of it.
+const int kTriggerFull = 235;
+
 // How far a trigger is pressed, 0..255.
-int trigger(int source) { return g_axis[source == PAD_SRC_LT ? 4 : 5] > 0 ? g_axis[source == PAD_SRC_LT ? 4 : 5] * 255 / 32767 : 0; }
+int trigger(int source)
+{
+	const int side = source == PAD_SRC_LT ? 0 : 1;
+	const int sdl = g_axis[4 + side] > 0 ? g_axis[4 + side] * 255 / 32767 : 0;
+	const int app = g_focused ? g_appTrigger[side].load() : 0;
+	if (sdl >= 26)
+		trigger_seen(side, 0);
+	if (app >= 26)
+		trigger_seen(side, 1);
+	const int analog = std::max(sdl, app);
+	if (analog > 0)
+		return std::min(255, analog * 255 / kTriggerFull);
+	// The key with no travel beside it is a digital trigger: a full press. An
+	// analog trigger's key comes with its axis, which may arrive a moment later.
+	const int64_t key = g_focused ? g_appTriggerKey[side].load() : 0;
+	if (key != 0 && trigger_ms() - key >= 40) {
+		trigger_seen(side, 2);
+		return 255;
+	}
+	return 0;
+}
+
+void release_app_triggers()
+{
+	for (int i = 0; i < 2; i++) {
+		g_appTrigger[i] = 0;
+		g_appTriggerKey[i] = 0;
+	}
+}
 
 // Keys and controller buttons the game does not see, because the other half
 // of a port action's two-button binding is held (combo_masks).
@@ -1010,6 +1069,22 @@ void send_binding(int bind, bool down)
 
 } // namespace
 
+#ifdef __ANDROID__
+#include <jni.h>
+// SunshineActivity hands on the triggers it reads (registered in
+// platform/android/mareshine_jni.cpp).
+extern "C" JNIEXPORT void JNICALL Java_io_github_them3dium_mareshine_SunshineActivity_nativeTriggers(JNIEnv*, jclass, jint left, jint right)
+{
+	g_appTrigger[0] = std::min(255, std::max(0, (int)left));
+	g_appTrigger[1] = std::min(255, std::max(0, (int)right));
+}
+extern "C" JNIEXPORT void JNICALL Java_io_github_them3dium_mareshine_SunshineActivity_nativeTriggerKey(JNIEnv*, jclass, jint side, jboolean down)
+{
+	if (side == 0 || side == 1)
+		g_appTriggerKey[side] = down ? trigger_ms() : 0;
+}
+#endif
+
 extern "C" void port_pad_autopress_field(u32 field)
 {
 	for (size_t i = 0; i < g_auto.size(); i++) {
@@ -1376,6 +1451,13 @@ extern "C" u32 PADRead(PADStatus* status)
 		b |= PAD_TRIGGER_L;
 	if (tr >= 250)
 		b |= PAD_TRIGGER_R;
+	// once each, for a report: a trigger that never gets here cannot click
+	static bool s_clicked[2];
+	for (int i = 0; i < 2; i++)
+		if ((i ? tr : tl) >= 250 && !s_clicked[i]) {
+			s_clicked[i] = true;
+			port_log("[pad] %c pressed all the way for the first time\n", i ? 'R' : 'L');
+		}
 	// GameCube adapter (gc_adapter.cpp): buttons, sticks, triggers.
 	GcAdapterInput gc;
 	const bool haveGc = g_focused && gc_adapter_read(&gc);

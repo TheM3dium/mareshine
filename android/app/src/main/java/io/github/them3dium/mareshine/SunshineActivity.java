@@ -537,7 +537,39 @@ public class SunshineActivity extends SDLActivity {
                 return true;
             }
         }
+        int code = e.getKeyCode();
+        if ((code == android.view.KeyEvent.KEYCODE_BUTTON_L2 || code == android.view.KeyEvent.KEYCODE_BUTTON_R2)
+                && e.getRepeatCount() == 0) {
+            try {
+                nativeTriggerKey(code == android.view.KeyEvent.KEYCODE_BUTTON_L2 ? 0 : 1,
+                    e.getAction() == android.view.KeyEvent.ACTION_DOWN);
+            } catch (UnsatisfiedLinkError notYet) {}  // the game registers it as it starts
+        }
         return super.dispatchKeyEvent(e);
+    }
+
+    // The triggers, read as the assignment screen reads them (ControllerSettingsActivity):
+    // SDL's own mapping knows a trigger only as the controller's fifth or sixth
+    // axis, so L2/R2 sent as keys, or as an axis in another place, never reach the game through it.
+    private static native void nativeTriggers(int left, int right);  // 0..255
+    private static native void nativeTriggerKey(int side, boolean down);
+    private int mTriggerL = -1, mTriggerR = -1;
+
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if (e.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+            float lt = Math.max(e.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER), e.getAxisValue(android.view.MotionEvent.AXIS_BRAKE));
+            float rt = Math.max(e.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER), e.getAxisValue(android.view.MotionEvent.AXIS_GAS));
+            int l = Math.round(Math.max(0f, Math.min(1f, lt)) * 255), r = Math.round(Math.max(0f, Math.min(1f, rt)) * 255);
+            if (l != mTriggerL || r != mTriggerR) {
+                try {
+                    nativeTriggers(l, r);
+                    mTriggerL = l;
+                    mTriggerR = r;
+                } catch (UnsatisfiedLinkError notYet) {}
+            }
+        }
+        return super.dispatchGenericMotionEvent(e);
     }
 
     private boolean mRumbling; // the game's rumble runs: touch feedback waits
