@@ -19,7 +19,9 @@ import java.util.Locale;
 // hangs, and Android ends it. Android keeps the stack of every thread at that
 // moment, and from Android 11 an app may read it back. At the next start the
 // app writes each new one as logs/anr-<date>-<time>.txt (with logs on), which
-// Settings → OTHER → LOGS → Share log sends along.
+// Settings → OTHER → LOGS → Share log sends along. Where Android kept no
+// stacks, what it still knows goes in: how visible the process was, the note
+// the process left (Crumb), and how the app's other processes ended.
 final class AnrLog {
     private static final String PREFS = "anr_log", SEEN = "seen";
     private static final int MAX_BYTES = 4 * 1024 * 1024;
@@ -75,7 +77,10 @@ final class AnrLog {
                     + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n"
                     + CrashLog.setup(c) + "\n"
                     + "process " + e.getProcessName() + ", pid " + e.getPid() + "\n"
-                    + "reason: " + e.getDescription() + "\n\n";
+                    + "reason: " + e.getDescription() + "\n"
+                    + "importance when it ended: " + importance(e.getImportance()) + "\n"
+                    + "the process's note: " + Crumb.read(e.getProcessStateSummary(), e.getTimestamp()) + "\n"
+                    + others(exits, e) + "\n";
                 o.write(head.getBytes("UTF-8"));
                 String start = StartLog.of(c, e.getPid());
                 if (start != null)
@@ -95,5 +100,52 @@ final class AnrLog {
             }
         }
         if (newest != seen) p.edit().putLong(SEEN, newest).apply();
+    }
+
+    // How visible the process was to the player, as Android saw it.
+    private static String importance(int i) {
+        String s;
+        if (i <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) s = "foreground";
+        else if (i <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) s = "visible";
+        else if (i <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE) s = "background, kept (service or the like)";
+        else if (i <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED) s = "background, cached";
+        else s = "gone";
+        return s + " (" + i + ")";
+    }
+
+    private static String reason(int r) {
+        switch (r) {
+            case ApplicationExitInfo.REASON_EXIT_SELF: return "exit self";
+            case ApplicationExitInfo.REASON_SIGNALED: return "signaled";
+            case ApplicationExitInfo.REASON_LOW_MEMORY: return "low memory";
+            case ApplicationExitInfo.REASON_CRASH: return "crash";
+            case ApplicationExitInfo.REASON_CRASH_NATIVE: return "native crash";
+            case ApplicationExitInfo.REASON_ANR: return "ANR";
+            case ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: return "initialization failure";
+            case ApplicationExitInfo.REASON_PERMISSION_CHANGE: return "permission change";
+            case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "excessive resource usage";
+            case ApplicationExitInfo.REASON_USER_REQUESTED: return "user requested";
+            case ApplicationExitInfo.REASON_USER_STOPPED: return "user stopped";
+            case ApplicationExitInfo.REASON_DEPENDENCY_DIED: return "dependency died";
+            case ApplicationExitInfo.REASON_OTHER: return "other";
+            default: return "reason " + r;  // newer ones (freezer, package change): by number
+        }
+    }
+
+    // The app's other recent ends, around this one: what else Android did to it.
+    private static String others(List<ApplicationExitInfo> exits, ApplicationExitInfo self) {
+        StringBuilder sb = new StringBuilder("the app's other recent ends (seconds before this one; negative: after it):\n");
+        int n = 0;
+        for (ApplicationExitInfo x : exits) {
+            if (x == self) continue;
+            n++;
+            String name = x.getProcessName();
+            sb.append("  ").append((self.getTimestamp() - x.getTimestamp()) / 1000).append(" s: ")
+                .append(name).append(", ").append(reason(x.getReason()));
+            if (x.getDescription() != null) sb.append(" (").append(x.getDescription()).append(')');
+            sb.append(", ").append(importance(x.getImportance())).append('\n');
+        }
+        if (n == 0) sb.append("  none\n");
+        return sb.toString();
     }
 }
