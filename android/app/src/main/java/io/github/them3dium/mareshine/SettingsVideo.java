@@ -144,15 +144,21 @@ final class SettingsVideo extends SettingsSection {
                 + "If the picture stays black after switching apps, turn it off. Restart the game after changing this.",
             false, false));
         section("GRAPHICS DRIVER");
-        add(new Toggle("SMS_ANGLE", "ANGLE (Vulkan) – Alpha",
-            AngleOffer.available()
+        final boolean angleBroken = AngleOffer.available() && AngleOffer.broken(s);
+        Toggle angle = new Toggle("SMS_ANGLE", "ANGLE (Vulkan) – Alpha",
+            angleBroken
+                ? "Not available on this device: ANGLE crashed here before the game could start drawing, so it stays off "
+                    + "until your device or Mareshine gets an update. The game uses your device's own graphics driver."
+                : AngleOffer.available()
                 ? "Draws the game through ANGLE on Vulkan instead of your device's own graphics driver. Only briefly tested: "
                     + "it may help on devices whose driver shows glitches or runs slowly (often Mali GPUs), or make "
                     + "things worse. Turned off by itself if the game has a problem with it. Restart the game after "
                     + "changing this."
                 : "Not available on this device: it needs the ANGLE that Android 15 and later carry. The game uses "
                     + "your device's own graphics driver.",
-            false, false));
+            false, false);
+        angle.enabled = !angleBroken;
+        add(angle);
         section("RESET");
         add(new Action("Reset video settings", "Sets the VIDEO tab back to Recommended (HD).", () -> "", () -> {
             for (int k = 0; k < PRESET_KEYS.length; k++) mSettings.put(PRESET_KEYS[k], PRESETS[0][k + 1]);

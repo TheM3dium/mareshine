@@ -18,11 +18,40 @@ final class AngleOffer {
     private static final String PREFS = "angle_offer";
     private static final String SEEN = "problem_seen";  // the newest crash or freeze already looked at
     private static final String NEVER = "never";
+    // the Android build (Build.FINGERPRINT) and app version on which ANGLE
+    // crashed before the game had a picture: the toggle stays greyed until
+    // either is updated (a newer app may work round the driver)
+    private static final String BROKEN = "broken_on";
 
     private AngleOffer() {}
 
     static boolean available() {
         return new File("/system/lib64/libEGL_angle.so").exists() && new File("/system/lib64/libGLESv2_angle.so").exists();
+    }
+
+    // ANGLE crashed on this Android build before the game's window had a
+    // picture (seen: the MediaTek Vulkan driver of a moto g54 inside
+    // EGL_CreateWindowSurface). Retrying only crashes again.
+    static boolean broken(Context c) {
+        return here(c).equals(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(BROKEN, ""));
+    }
+
+    // the Android build and when the app was installed or last updated
+    private static String here(Context c) {
+        long app = 0;
+        try {
+            app = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+        } catch (Exception e) {
+            // the app's own package: not expected to be missing
+        }
+        return android.os.Build.FINGERPRINT + " " + app;
+    }
+
+    // The last session switched to ANGLE but never got a GL context: the
+    // renderer line ("[sms_gx] OpenGL ...") comes once the context exists.
+    private static boolean diedOpening(String log) {
+        int at = log.lastIndexOf("graphics driver: ANGLE (Vulkan)");
+        return at >= 0 && log.indexOf("[sms_gx] OpenGL", at) < 0;
     }
 
     static boolean on(Context c) {
@@ -45,15 +74,20 @@ final class AngleOffer {
         String log = lastLog(dir);
         if (on(a) && log.contains("graphics driver: ANGLE (Vulkan)")) {
             Settings.put(a, "SMS_ANGLE", "0");
+            boolean dead = diedOpening(log);
+            if (dead) p.edit().putString(BROKEN, here(a)).apply();
             new DlDialog(a).setTitle(t("ANGLE switched off"))
-                .setMessage(t("The game had a problem while ANGLE (Vulkan) was on, so Mareshine went back to your "
-                    + "device's own graphics driver. You can switch ANGLE on again under Settings, Video, Graphics driver."))
+                .setMessage(dead
+                    ? t("ANGLE (Vulkan) crashed on this device before the game could even start drawing, so Mareshine went back "
+                        + "to your device's own graphics driver. ANGLE stays unavailable here until your device or Mareshine gets an update.")
+                    : t("The game had a problem while ANGLE (Vulkan) was on, so Mareshine went back to your "
+                        + "device's own graphics driver. You can switch ANGLE on again under Settings, Video, Graphics driver."))
                 .setPositiveButton(t("OK"), null)
                 .show();
             return;
         }
         boolean mali = log.contains("renderer Mali"), powerVR = log.contains("renderer PowerVR");
-        if (on(a) || p.getBoolean(NEVER, false) || !available() || !(mali || powerVR)) return;
+        if (on(a) || p.getBoolean(NEVER, false) || !available() || broken(a) || !(mali || powerVR)) return;
         new DlDialog(a).setTitle(t("Try ANGLE?"))
             .setMessage(mali
                 ? t("Your device has a Mali GPU. Mareshine can draw the game through ANGLE (Vulkan) instead of "
