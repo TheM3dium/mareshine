@@ -577,8 +577,10 @@ void trigger_seen(int side, int source)
 }
 
 // A trigger's travel that counts as all the way, of 255: some triggers stop a
-// little short of their range, and the click needs the end of it.
-const int kTriggerFull = 235;
+// little short of their range, and the click needs the end of it. The click
+// (250 after scaling) comes at about 90% of the travel; SMS_TRIGGER_CLICK
+// moves it (stick_init), for short-throw triggers that reach 90% too easily.
+int g_triggerFull = 235;
 
 // How far a trigger is pressed, 0..255.
 int trigger(int source)
@@ -592,7 +594,7 @@ int trigger(int source)
 		trigger_seen(side, 1);
 	const int analog = std::max(sdl, app);
 	if (analog > 0)
-		return std::min(255, analog * 255 / kTriggerFull);
+		return std::min(255, analog * 255 / g_triggerFull);
 	// The key with no travel beside it is a digital trigger: a full press. An
 	// analog trigger's key comes with its axis, which may arrive a moment later.
 	const int64_t key = g_focused ? g_appTriggerKey[side].load() : 0;
@@ -692,6 +694,18 @@ void stick_init()
 		if (const char* e = getenv(se[i]); e && *e) {
 			float v = (float)atof(e) / 100.0f;
 			g_sens[i] = v < 0.25f ? 0.25f : v > 3.0f ? 3.0f : v;
+		}
+	}
+	// L/R's click at this percent of the travel: the scaled travel reaches
+	// the click (250) there
+	g_triggerFull = 235;
+	if (const char* e = getenv("SMS_TRIGGER_CLICK"); e && *e) {
+		const int pct = atoi(e) < 50 ? 50 : atoi(e) > 100 ? 100 : atoi(e);
+		g_triggerFull = pct * 255 * 255 / (100 * 250);
+		static int s_logged = -1;
+		if (s_logged != pct) {
+			s_logged = pct;
+			port_log("[pad] L/R pressed all the way at %d%% of the travel\n", pct);
 		}
 	}
 	g_fludd_sens = 1.0f;
