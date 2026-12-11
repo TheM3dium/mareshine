@@ -25,18 +25,17 @@ final class SettingsInput extends SettingsSection {
         Panel p = new Panel();
         p.row = row;
         p.orderedNavigation = true;
-        p.intro = "Stick assignment, inversion, dead zones and sensitivity, and how far L/R go for a full press.";
+        p.intro = "Stick assignment, inversion, dead zones and sensitivity.";
         p.more = "Camera X inversion is on by default. FLUDD inversion is off by default. The C-stick's inversion "
             + "also applies to the touch C-stick and to swiping, the sensitivities to the touch sticks.";
         String[] keys = {"SMS_CAMERA_INVERT_X", "SMS_CAMERA_INVERT_Y", "SMS_FLUDD_INVERT_X", "SMS_FLUDD_INVERT_Y"};
         p.labels = new String[] {"Swap sticks", "Left stick: dead zone", "Left stick: sensitivity",
             "C-stick: dead zone", "C-stick: sensitivity", "C-stick: horizontal (X)", "C-stick: vertical (Y)",
-            "FLUDD aiming: horizontal (X)", "FLUDD aiming: vertical (Y)", "L/R: full press at", "Calibrate sticks"};
-        p.sections = new String[] {"Stick assignment", "Left stick", null, "C-stick", null, null, null, "FLUDD aiming", null,
-            "Triggers (L/R)", "Calibration"};
-        p.values = new java.util.function.Supplier[11];
-        p.gold = new java.util.function.BooleanSupplier[11];
-        p.acts = new Runnable[11];
+            "FLUDD aiming: horizontal (X)", "FLUDD aiming: vertical (Y)", "Calibrate sticks"};
+        p.sections = new String[] {"Stick assignment", "Left stick", null, "C-stick", null, null, null, "FLUDD aiming", null, "Calibration"};
+        p.values = new java.util.function.Supplier[10];
+        p.gold = new java.util.function.BooleanSupplier[10];
+        p.acts = new Runnable[10];
         p.gold[0] = () -> StickBehavior.swapped(mSettings);
         p.values[0] = () -> p.gold[0].getAsBoolean() ? "On" : "Off";
         p.acts[0] = () -> { StickBehavior.toggleSwap(mSettings); saved(); };
@@ -68,19 +67,10 @@ final class SettingsInput extends SettingsSection {
             p.values[index] = () -> p.gold[index].getAsBoolean() ? "On" : "Off";
             p.acts[index] = () -> { StickBehavior.toggleInversion(mSettings, key); saved(); };
         }
-        // the analog L/R's click (pad.cpp, SMS_TRIGGER_CLICK): short-throw
-        // triggers reach the default 90% with a light press
-        final Slider click = new Slider("SMS_TRIGGER_CLICK", "L/R: full press at",
-            "How far an analog L or R trigger has to go before it counts as pressed all the way (the GameCube's "
-                + "click: standing still to aim FLUDD, the ground pound with L). Raise it if a light press already "
-                + "does that on your controller. Triggers that are only buttons always press all the way.", 90, 50, 100, 1);
-        p.values[9] = click::value;
-        p.gold[9] = () -> false;
-        p.acts[9] = () -> s.openSliderFrom(click, p, 9);
-        p.values[10] = () -> (mSettings.containsKey("SMS_CAL_LEFT") || mSettings.containsKey("SMS_CAL_RIGHT"))
+        p.values[9] = () -> (mSettings.containsKey("SMS_CAL_LEFT") || mSettings.containsKey("SMS_CAL_RIGHT"))
             ? "Calibrated" : "Not calibrated";
-        p.gold[10] = () -> false;
-        p.acts[10] = () -> startActivity(new Intent(s, StickCalibrationActivity.class));
+        p.gold[9] = () -> false;
+        p.acts[9] = () -> startActivity(new Intent(s, StickCalibrationActivity.class));
         return p;
     }
 
@@ -222,6 +212,11 @@ final class SettingsInput extends SettingsSection {
             @Override void click() { openPanel(stickBehaviorPanel(this)); }
             @Override boolean hasArrow() { return true; }
         });
+        // the analog L/R's click (pad.cpp, SMS_TRIGGER_CLICK): short-throw
+        // triggers reach the default 90% with a light press
+        add(new Slider("SMS_TRIGGER_CLICK", "L/R: full press at",
+            "How far L/R must go to count as pressed all the way. Raise it if a light press already does that.",
+            90, 50, 100, 1));
 
         section("TOUCH");
         add(new Choice("SMS_TOUCH_STYLE", "Button style",
