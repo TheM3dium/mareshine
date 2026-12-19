@@ -866,7 +866,6 @@ static const struct {
 	{ "static_draw_distance", "SMS_STATIC_DRAW_DISTANCE" },
 	{ "far_plane", "SMS_FAR_PLANE" },
 	{ "disable_shadows", "SMS_DISABLE_SHADOWS" },
-	{ "disable_reflections", "SMS_DISABLE_REFLECTIONS" },
 	{ "disable_water_anim", "SMS_DISABLE_WATER_ANIM" },
 	{ "music_volume", "SMS_MUSIC_VOLUME" },
 	{ "sfx_volume", "SMS_SFX_VOLUME" },
@@ -945,7 +944,9 @@ static void load_settings()
 			if (strcmp(p, kSettings[i].name) == 0)
 				env = kSettings[i].env;
 		if (!env) {
-			port_log("[port] %s: unknown setting \"%s\"\n", path, p);
+			// "disable_reflections" was a setting up to 2.3.0: files still have it
+			if (strcmp(p, "disable_reflections") != 0)
+				port_log("[port] %s: unknown setting \"%s\"\n", path, p);
 			continue;
 		}
 		const char* val = v;

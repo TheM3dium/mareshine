@@ -1192,16 +1192,6 @@ static void doCopy(void* dest, GXBool clear, bool disp) {
 }
 void GXCopyDisp(void* dest, GXBool clear) { doCopy(dest, clear, true); }
 void GXCopyTex(void* dest, GXBool clear) { doCopy(dest, clear, false); }
-
-// Bit 23 of the copy command is free on the hardware: here it means "clear
-// only" (gx_render.cpp, copyEfb).
-void GXPC_ClearTexCopySrc(void) {
-    apiBP(BP_COPY_SRC_TL, s_texSrc);
-    apiBP(BP_COPY_SRC_WH, s_texSize);
-    uint32_t ctrl = setField(s_texCtrl, 1, 11, 1);
-    ctrl = setField(ctrl, 1, 14, 0);
-    apiBP(BP_COPY_EXEC, setField(ctrl, 1, 23, 1));
-}
 void GXClearBoundingBox(void) {}
 void GXReadBoundingBox(u16* l, u16* t, u16* r, u16* b) { *l = 0; *t = 0; *r = 639; *b = 527; }
 

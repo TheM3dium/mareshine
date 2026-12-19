@@ -1,4 +1,4 @@
-Reason: port (Mareshine): the app's graphics settings for slower phones (src/port_include/port_gfx.h): draw distance and far plane scale the view frustum the game clips actors and objects with; shadows off skips blob, bound and Shine volume shadows; reflections off skips screen after-effects and mirror copies; water animation 1 holds the sea still, 2 hides its waves.
+Reason: port (Mareshine): the app's graphics settings for slower phones (src/port_include/port_gfx.h): draw distance and far plane scale the view frustum the game clips actors and objects with; shadows off skips blob, bound and Shine volume shadows; water animation 1 holds the sea still, 2 hides its waves.
 --- a/src/MarioUtil/DrawUtil.cpp
 +++ b/src/MarioUtil/DrawUtil.cpp
 @@ -692,9 +692,18 @@
@@ -88,66 +88,6 @@ Reason: port (Mareshine): the app's graphics settings for slower phones (src/por
  
  	if ((
  #ifdef TARGET_PC
---- a/src/MarioUtil/ScreenUtil.cpp
-+++ b/src/MarioUtil/ScreenUtil.cpp
-@@ -113,8 +113,15 @@
- // the first site's flag, which also holds the colour's constant 0: an inlined
- // return value is created before the optimiser splits `rect`, so it is
- // coloured first. The ternary spelling left `rect` in r31 and the flag in r30.
-+#ifdef TARGET_PC
-+#include <port_gfx.h> // Mareshine's graphics settings
-+#endif
- void TAfterEffect::perform(u32 cue, JDrama::TGraphics* graphics)
- {
-+#ifdef TARGET_PC
-+	if (port_gfx_reflections_off())
-+		return;
-+#endif
- 	if (!(unk14 & 1))
- 		return;
- 
---- a/libs/JSystem/src/JDrama/JDREfbCtrl.cpp
-+++ b/libs/JSystem/src/JDrama/JDREfbCtrl.cpp
-@@ -83,6 +83,19 @@
- 	setDstSize(TSize(width, height));
- }
- 
-+#ifdef TARGET_PC
-+#include <port_gfx.h> // Mareshine's graphics settings
-+#include <sms_gx/gx_pc.h> // GXPC_ClearTexCopySrc
-+#include <string.h>
-+
-+// A mirror's copy of the screen, by its name: "\x8B\xBE" is Shift-JIS for the
-+// kanji "mirror".
-+static bool isMirrorCopy(const char* name)
-+{
-+	return name && (strstr(name, "\x8B\xBE") || strstr(name, "mir") || strstr(name, "Mir"));
-+}
-+#endif
-+
- void TEfbCtrlTex::perform(u32 cue, TGraphics* graphics)
- {
- 	if (cue & CUE_DRAW_INIT) {
-@@ -97,6 +110,19 @@
- 		IssueGXSetCopyFilter(unk20.check(0x800), mSamplePattern,
- 		                     unk20.check(0x20), mVFilter);
- 
-+#ifdef TARGET_PC
-+		// Reflections off: the mirror's picture is not copied out. The corner of
-+		// the screen the game drew it in is still cleared as the copy would
-+		// have, or that small scene stays on screen (#36).
-+		if (mImagePtr != nullptr && port_gfx_reflections_off() && isMirrorCopy(getName())) {
-+			if (IssueGXSetCopyClear(mClearColor, mClearZ, unk20.get())) {
-+				GXSetTexCopySrc(unk10.x1, unk10.y1, unk10.getWidth(),
-+				                unk10.getHeight());
-+				GXPC_ClearTexCopySrc();
-+			}
-+			return;
-+		}
-+#endif
- 		if (mImagePtr != nullptr) {
- 			bool doClear
- 			    = IssueGXSetCopyClear(mClearColor, mClearZ, unk20.get());
 --- a/src/MoveBG/MapObjWave.cpp
 +++ b/src/MoveBG/MapObjWave.cpp
 @@ -293,11 +293,25 @@

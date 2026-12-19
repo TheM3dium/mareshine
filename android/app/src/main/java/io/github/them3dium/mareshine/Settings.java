@@ -27,7 +27,6 @@ public final class Settings {
         {"anisotropic", "4"},
         {"fxaa", "0"},
         {"disable_shadows", "0"},
-        {"disable_reflections", "0"},
         {"disable_water_anim", "0"},
         {"disable_shimmer", "0"},
         {"fast_peek", "1"},

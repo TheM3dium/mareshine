@@ -208,12 +208,6 @@ void GXPC_EndPresent(void);  /* after the swap: rebind the EFB (PresentXFB leave
  * texture at `xfb` (NULL = most recent).  Buffers are w*h*4 bytes; pass NULL to
  * query the size only. */
 void GXPC_ReadEFB(uint8_t* rgba, int* w, int* h);
-
-/* Clears the EFB rectangle GXSetTexCopySrc named, with the copy clear colour
- * and Z, as GXCopyTex(dest, GX_TRUE) would after its copy, but copies nothing.
- * For a copy the port leaves out (reflections off): what the game drew there
- * must still go. */
-void GXPC_ClearTexCopySrc(void);
 int GXPC_ReadXFB(const void* xfb, uint8_t* rgba, int* w, int* h);
 
 /* Statistics for the current frame (reset by GXCopyDisp). */

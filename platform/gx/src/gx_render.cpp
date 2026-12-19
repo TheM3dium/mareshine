@@ -2219,12 +2219,6 @@ static void copyEfb(uint32_t ctrl) {
         fx = float(x0) / s_scale;
         fw = float(x1 - x0) / s_scale;
     }
-    if ((ctrl >> 23) & 1) {  // GXPC_ClearTexCopySrc: the clear without the copy
-        clearRect(x0, x1, y, h);
-        glBindFramebuffer(GL_FRAMEBUFFER, s_efbFbo);
-        s_drawGen++;
-        return;
-    }
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glDisable(GL_COLOR_LOGIC_OP);

@@ -97,7 +97,7 @@ own copy of the European release (GMSP01) as an `.iso`.
 - **Achievements**: 101 of Mareshine's own, offline and without an account, unlocked retroactively
   for existing saves, with their own page; kept in an open format
   ([docs/ACHIEVEMENTS-FORMAT.md](docs/ACHIEVEMENTS-FORMAT.md)) that other programs can share
-- **Options for weaker devices**: draw distance, shadows, reflections, water animation, heat
+- **Options for weaker devices**: draw distance, shadows, water animation, heat
   shimmer and copy write-back can be turned down or off
 - **Separate music and sound effect volume**
 - **Cheats**: god mode, infinite lives, infinite FLUDD, movement speed, jump height, moon jump,

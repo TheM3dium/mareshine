@@ -16,15 +16,15 @@ final class SettingsVideo extends SettingsSection {
     final SettingsCutscenes mCutscenes = new SettingsCutscenes(s);
 
     static final String[][] PRESETS = {
-        // name, render_scale, frame_rate, widescreen, widescreen_hud, draw_distance, msaa, anisotropic, fxaa, shadows/reflections/water/shimmer disabled
-        {"Recommended (HD)", "1.5", "30", "16:9", "edges", "1.0", "0", "4", "0", "0", "0", "0", "0"},
-        {"Low", "0.5", "30", "16:9", "centre", "0.7", "0", "0", "0", "1", "1", "1", "1"},
-        {"Medium", "1.0", "30", "16:9", "edges", "1.0", "0", "2", "0", "0", "0", "0", "1"},
-        {"High", "1.5", "30", "16:9", "edges", "1.5", "2", "4", "1", "0", "0", "0", "0"},
-        {"Ultra", "4.0", "60", "16:9", "edges", "3.0", "8", "16", "1", "0", "0", "0", "0"},
+        // name, render_scale, frame_rate, widescreen, widescreen_hud, draw_distance, msaa, anisotropic, fxaa, shadows/water/shimmer disabled
+        {"Recommended (HD)", "1.5", "30", "16:9", "edges", "1.0", "0", "4", "0", "0", "0", "0"},
+        {"Low", "0.5", "30", "16:9", "centre", "0.7", "0", "0", "0", "1", "1", "1"},
+        {"Medium", "1.0", "30", "16:9", "edges", "1.0", "0", "2", "0", "0", "0", "1"},
+        {"High", "1.5", "30", "16:9", "edges", "1.5", "2", "4", "1", "0", "0", "0"},
+        {"Ultra", "4.0", "60", "16:9", "edges", "3.0", "8", "16", "1", "0", "0", "0"},
     };
     static final String[] PRESET_KEYS = {"render_scale", "frame_rate", "widescreen", "widescreen_hud",
-        "draw_distance", "msaa", "anisotropic", "fxaa", "disable_shadows", "disable_reflections",
+        "draw_distance", "msaa", "anisotropic", "fxaa", "disable_shadows",
         "disable_water_anim", "disable_shimmer"};
 
     int currentPreset() {
@@ -130,7 +130,6 @@ final class SettingsVideo extends SettingsSection {
 
         section("EFFECTS");
         add(new Toggle("disable_shadows", "Shadows", "Character and object shadows. Off is faster.", true, true));
-        add(new Toggle("disable_reflections", "Reflections", "Reflections on water and shiny surfaces.", true, true));
         add(new Toggle("disable_water_anim", "Water animation", "The animated water surface.", true, true));
         add(new Toggle("disable_shimmer", "Heat shimmer", "The shimmer and glow effects.", true, true));
         add(new Toggle("copy_writeback", "Copy write-back",
