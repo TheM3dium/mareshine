@@ -682,21 +682,32 @@ void* port_low_alloc(unsigned long size)
 	if (p != MAP_FAILED)
 		return p;
 #endif
+	// Walks the addresses from 1 GiB up to 2 GiB from where the last block
+	// ended, then the part before it again. A request that finds no room
+	// leaves the place alone: one that is too large (MEM1's 64 MiB, when
+	// 0x80000000 is taken) once moved it to the end, and the thread stacks
+	// after it found nothing although there were gaps (AYN Thor, #37).
 	static uintptr_t next = 0x40000000u;
-	for (int tries = 0; tries < 4096 && next + size <= 0x80000000u; tries++) {
-		void* want = (void*)next;
-		void* q = map_exact(want, size);
-		if (q == want) {
-			next += (size + 0xFFFFu) & ~(uintptr_t)0xFFFFu;
-			return q;
-		}
+	const uintptr_t base = 0x40000000u, top = 0x80000000u, from = next;
+	const uintptr_t grain = ((uintptr_t)size + 0xFFFFu) & ~(uintptr_t)0xFFFFu;
+	if (!size || grain > top - base)
+		return NULL;
 #ifdef __ANDROID__
-		// A large failed request must not skip a smaller aligned hole that
-		// still fits it between Android's existing mappings.
-		next += 0x100000u;
+	// in steps of 1 MiB: a step of the request's size would skip a smaller
+	// aligned hole that still fits it between Android's existing mappings
+	const uintptr_t step = 0x100000u;
 #else
-		next += (size + 0xFFFFu) & ~(uintptr_t)0xFFFFu;
+	const uintptr_t step = grain;
 #endif
+	for (int pass = 0; pass < 2; pass++) {
+		const uintptr_t end = pass == 0 ? top : from;
+		for (uintptr_t at = pass == 0 ? from : base; at < end && size <= top - at; at += step) {
+			if (map_exact((void*)at, size) == (void*)at) {
+				if (pass == 0)
+					next = at + grain;
+				return (void*)at;
+			}
+		}
 	}
 	return NULL;
 #endif
